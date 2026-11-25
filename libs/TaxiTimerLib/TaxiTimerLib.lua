@@ -1375,6 +1375,22 @@ function lib.GetFlightCheckpoints(info)
 				end
 			end
 
+			-- every point of the path arriving was left out to fly past the taxi node (the short paths between the taxi nodes of a small place), so it is where the flight comes closest to it
+			local arriving = pathId and GetTaxiPathNodes(pathId)
+			local target = not found and arriving and arriving[#arriving]
+
+			if target then
+				local nearest = math.huge
+
+				for j = from, numPoints do
+					local distanceTo = GetDistance(points[j], target)
+
+					if distanceTo < nearest then
+						index, nearest = j, distanceTo
+					end
+				end
+			end
+
 			-- where the taxi node was seen to be reached, which only moves where it is shown (the points that are flown are the same)
 			local stop = GetPassingEntry(lib.Sim.NODE_STOPS, nodes[i].nodeID, nodes[i - 1].nodeID, nodes[i + 1].nodeID)
 

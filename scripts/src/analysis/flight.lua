@@ -446,13 +446,14 @@ return function(ctx)
 		return ids and self.data.points[ids[#ids]] or nil
 	end
 
-	-- A flight that asked to land early and landed at a taxi node of its route that is not the last is a flight of the route up to that taxi node, which is all that is known of it. That is the record of such a flight, as if the route ended there, so it can be looked at like the others.
-	---@return FlightRecord? record `nil` if the flight did not land early at a taxi node before the destination, or it can not be told where it landed.
+	-- A flight that landed at a taxi node of its route that is not the last is a flight of the route up to that taxi node, which is all that is known of it. That is the record of such a flight, as if the route ended there, so it can be looked at like the others.
+	-- It is known by asking to land early, or, when that was not written down, by having ended on the spot where the flight lands at a taxi node.
+	---@return FlightRecord? record `nil` if the flight did not land at a taxi node before the destination, or it can not be told where it landed.
 	---@return number? node The place of the taxi node in the route.
 	function Flight:landedEarlyRecord()
 		local r = self.record
 		local route = r.route
-		if not r.early or self.noPosition or #self.track < 2 or type(route) ~= "table" or #route < 3 or not r.area then
+		if self.noPosition or #self.track < 2 or type(route) ~= "table" or #route < 3 or not r.area then
 			return nil
 		end
 		local info = self:replay()
@@ -460,7 +461,7 @@ return function(ctx)
 			return nil
 		end
 		local last = self.track[#self.track]
-		local nearest, nearestYards = nil, max(self.far, 100)
+		local nearest, nearestYards = nil, r.early and max(self.far, 100) or self.near
 		for k = 2, #info.nodes do
 			local point = self:landingPoint(info, k)
 			if point and self:sameMap(last.map, point.map) then

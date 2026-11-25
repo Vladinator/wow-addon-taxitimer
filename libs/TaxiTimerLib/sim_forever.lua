@@ -38,6 +38,9 @@ sim.NODE_JOINS = {
 		[2] = { [7] = { 45, 17 } }, -- Stormwind, Elwynn > Menethil Harbor, Wetlands
 		[8] = { [2] = { 23, 17 } }, -- Thelsamar, Loch Modan > Stormwind, Elwynn
 	},
+	[8] = { -- Thelsamar, Loch Modan
+		[3276] = { [7] = { 39, 3 } }, -- Farholde Keep, Riverglades > Menethil Harbor, Wetlands
+	},
 }
 
 -- Where the bar shows a taxi node that is flown past, where it was seen to be another place than the last point that is flown of the path arriving (which `NODE_JOINS` and the rules above give), as it is where the route divides to cut the corner there.
