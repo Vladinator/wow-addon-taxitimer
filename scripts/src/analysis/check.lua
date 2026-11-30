@@ -5,6 +5,7 @@
 
 local NEW_SECONDS = 5 -- seconds a flight that is not in the baseline can be off by before it is pointed out
 local MAX_LISTED = 15 -- how many of the flights that got worse are listed
+local STOP_TOLERANCE_SECONDS = 1 -- seconds before the notch that a stop that was not taken is not held against it (the samples of a flight are a second apart)
 local CHECKPOINT_SECONDS = 2 -- seconds a taxi node along the way can get further from when the flight was there before it is pointed out (the samples of a flight are a second apart)
 
 ---@param ctx AnalysisContext
@@ -202,7 +203,20 @@ return function(ctx)
 			print("the baseline has no taxi nodes along the way yet, --update-baseline keeps them")
 		end
 
-		local ok = #worse == 0 and offNow <= offBefore and #worseNodes == 0
+		-- the stops that were asked for: the bar must not offer one at a time the game did not take it, as that is a notch that is too late (a stop that is asked for after the notch is not offered, so that one is not looked at)
+		local _, _, presses = dofile(ctx.dir .. "/src/analysis/diverge.lua")(analyses)
+		local tooLate = {} ---@type string[]
+		for _, press in ipairs(presses) do
+			if not press.landed and press.asked < press.notch - STOP_TOLERANCE_SECONDS then
+				tooLate[#tooLate + 1] = format("flight %d, %s: a stop asked for %.1f sec after take off at %s was not taken, and the bar offers it until %.1f sec", press.flight.index, press.flight:routeName(), press.asked, press.flight.data.nodeName(press.node), press.notch)
+			end
+		end
+		printf("%d stops that were asked for compared to the notches: %d the bar offers that the game did not take\n", #presses, #tooLate)
+		for i = 1, math.min(MAX_LISTED, #tooLate) do
+			printf("  too late: %s\n", tooLate[i])
+		end
+
+		local ok = #worse == 0 and offNow <= offBefore and #worseNodes == 0 and #tooLate == 0
 		print(ok and "\nthe simulation is as good as the baseline" or "\nthe simulation is worse than the baseline, look into why before accepting it (--update-baseline makes it the baseline)")
 		return ok
 	end

@@ -31,6 +31,12 @@ sim.RETRACE_EXCEPTIONS = {
 -- `[node] = { [from] = { [to] = { last, first } } }` when flying from the taxi node `from` past `node` to the taxi node `to`:
 -- `last` is the last point that is flown of the path arriving at `node`, and `first` the first point that is flown of the path leaving it.
 sim.NODE_JOINS = {
+	[71] = { -- Morgan's Vigil, Burning Steppes
+		[5] = { [74] = { 11, 5 } }, -- Lakeshire, Redridge > Thorium Point, Searing Gorge
+	},
+	[74] = { -- Thorium Point, Searing Gorge
+		[71] = { [6] = { 11, 5 } }, -- Morgan's Vigil, Burning Steppes > Ironforge, Dun Morogh
+	},
 }
 
 -- Where the bar shows a taxi node that is flown past, where it was seen to be another place than the last point that is flown of the path arriving (which `NODE_JOINS` and the rules above give), as it is where the route divides to cut the corner there.

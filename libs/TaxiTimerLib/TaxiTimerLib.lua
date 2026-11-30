@@ -1395,7 +1395,7 @@ function lib.GetFlightCheckpoints(info)
 			local stop = GetPassingEntry(lib.Sim.NODE_STOPS, nodes[i].nodeID, nodes[i - 1].nodeID, nodes[i + 1].nodeID)
 
 			if found and stop then
-				while index > from and points[index].pathId == pathId and points[index].index > stop do
+				while index > from + 1 and points[index].pathId == pathId and points[index].index > stop do
 					index = index - 1
 				end
 

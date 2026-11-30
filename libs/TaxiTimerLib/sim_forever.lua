@@ -37,9 +37,16 @@ sim.NODE_JOINS = {
 	[6] = { -- Ironforge, Dun Morogh
 		[2] = { [7] = { 45, 17 } }, -- Stormwind, Elwynn > Menethil Harbor, Wetlands
 		[8] = { [2] = { 23, 17 } }, -- Thelsamar, Loch Modan > Stormwind, Elwynn
+		[74] = { [2] = { 13, 17 } }, -- Thorium Point, Searing Gorge > Stormwind, Elwynn
 	},
 	[8] = { -- Thelsamar, Loch Modan
 		[3276] = { [7] = { 39, 3 } }, -- Farholde Keep, Riverglades > Menethil Harbor, Wetlands
+	},
+	[71] = { -- Morgan's Vigil, Burning Steppes
+		[5] = { [74] = { 11, 5 } }, -- Lakeshire, Redridge > Thorium Point, Searing Gorge
+	},
+	[74] = { -- Thorium Point, Searing Gorge
+		[71] = { [6] = { 11, 5 } }, -- Morgan's Vigil, Burning Steppes > Ironforge, Dun Morogh
 	},
 }
 

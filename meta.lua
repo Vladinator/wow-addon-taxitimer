@@ -83,6 +83,7 @@ GossipTitleButtonMixin = {}
 ---@field CreateControlTextContainer fun(): SettingsControlTextContainer
 ---Shows the category in the addon settings, once all of it is made.
 ---@field RegisterAddOnCategory fun(category: SettingsCategory)
+---@field RegisterInitializer fun(category: SettingsCategory, initializer: SettingsInitializer)
 Settings = {}
 
 --
@@ -190,3 +191,42 @@ Settings = {}
 ---@field GetActiveLayoutName fun(self: LibEditModePolyfill): string?
 ---What was given to `AddFrame` as the default position.
 ---@field GetFrameDefaultPosition fun(self: LibEditModePolyfill, frame: Frame): LibEditModeDefaultPosition?
+
+--
+-- MARK: Dialogs and the settings buttons
+--
+
+---@class StaticPopupDialog
+---@field text string
+---@field button1? string
+---@field button2? string
+---@field OnAccept? fun()
+---@field timeout? number
+---@field whileDead? boolean
+---@field hideOnEscape? boolean
+
+---The dialogs of the game, by name.
+---@type table<string, StaticPopupDialog>
+StaticPopupDialogs = {}
+
+---@param which string
+---@param textArg1? any
+---@param textArg2? any
+---@param data? any
+function StaticPopup_Show(which, textArg1, textArg2, data) end
+
+---@type string
+YES = nil
+
+---@type string
+NO = nil
+
+---A row of the settings with a button.
+---@param name string
+---@param buttonText string|fun(): string
+---@param buttonClick fun(button: Button)
+---@param tooltip? string
+---@param addSearchTags boolean
+---@return SettingsInitializer
+function CreateSettingsButtonInitializer(name, buttonText, buttonClick, tooltip, addSearchTags) end
+

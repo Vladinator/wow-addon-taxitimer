@@ -37,6 +37,8 @@ Options:
 	--checkpoints   for every taxi node a flight passed without landing, show when the simulation says it is reached against when the flight was at the same point, as the bar of the addon shows them
 	--paths=TEXT    list the paths that leave the taxi nodes with TEXT in their name (can be repeated): the id of the path, its length in a straight line and how many flights flew it, to pick what to fly or to look up an id
 	--early         list the flights that asked to land early (the stop button): when it was asked, where the flight landed and how long it went on for, to see where the point of no return is at a taxi node that is flown past
+	--route=IDS     what the simulation says about a route (the ids of its taxi nodes in the order they are flown, like 2,6,8): how long it takes, where each taxi node is on the bar and when the flight lands at it after a stop, without needing a flight of it
+	--compare=N,M   how far apart flights N and M were at the same seconds after take off, and when they left each other, to see where two flights that begin the same way go different ways
 	--joins         list every taxi node that was flown past with the points that were flown there, to see where the simulation flies past a node another way than the game
 	--thin          with --apply, also write the suggestions that go by one flight (they say so, and are held back as they are only as good as that flight)
 	--prune[=MAP]   look at the entries of the sim file for single paths (PATH_SPEEDS and PATH_RAMPS) and suggest taking out the ones the flights do not need, for one taxi map or all of them (in place of the other suggestions, run the analysis again after)
@@ -82,6 +84,8 @@ local printCoverage = dofile(scriptDir .. "/src/analysis/coverage.lua")(ctx)
 local printCheckpoints = dofile(scriptDir .. "/src/analysis/checkpoints.lua")(ctx)
 local printPaths = dofile(scriptDir .. "/src/analysis/paths.lua")()
 local printEarly = dofile(scriptDir .. "/src/analysis/early.lua")()
+local printRoute = dofile(scriptDir .. "/src/analysis/route.lua")(loadData)
+local printCompare = dofile(scriptDir .. "/src/analysis/compare.lua")()
 local checkBaseline = dofile(scriptDir .. "/src/analysis/check.lua")(ctx)
 local printGossip = dofile(scriptDir .. "/src/analysis/gossip.lua")(ctx)
 
@@ -224,6 +228,14 @@ if opts.checkpoints then
 end
 if opts.early then
 	printEarly(analyses)
+	shown = shown + 1
+end
+if #opts.route > 0 then
+	printRoute(analyses, opts.route, opts.client)
+	shown = shown + 1
+end
+if #opts.compare == 2 then
+	printCompare(analyses, opts.compare[1], opts.compare[2])
 	shown = shown + 1
 end
 if #opts.paths > 0 then

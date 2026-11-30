@@ -5,6 +5,7 @@ local JOIN_MIN_YARDS = 50 -- yards the distance the simulation flies must get cl
 local JOIN_MIN_SECONDS = 3 -- seconds a flight must get closer to its estimate before another way of flying past a taxi node is suggested
 local CHECKPOINT_MIN_YARDS = 40 -- yards the flight is from where the simulation reaches the taxi node, for the way the flights flew it to be suggested for that even where the seconds are not far off
 local OFFSET_MIN_SECONDS = 3 -- seconds a stop that was asked for later than the bar shows it still landed, for the bar to show it later
+local STOP_MIN_GAP_SECONDS = 3 -- seconds a taxi node has to be after the one before it on the bar, for a stop that moves it to be suggested
 local STOP_MIN_SECONDS = 3 -- seconds a taxi node is moved on the timeline by for it to be suggested
 local CHECKPOINT_MAX_SECONDS = 0.5 -- seconds each flight can get further from its estimate for that
 
@@ -277,6 +278,7 @@ return function(ctx, common)
 	---@return number? simulated
 	---@return number? flown
 	---@return number? yards
+	---@return number? gap Seconds the taxi node is after the one before it on the bar.
 	local function checkpointTimes(lib, a, node)
 		local nodes = {} ---@type TaxiTimerLib-1.0_TaxiRouteNode[]
 		for i, id in ipairs(a.record.route) do
@@ -288,7 +290,7 @@ return function(ctx, common)
 			local point = checkpoints[k].nodeID == node and info and info.points[checkpoints[k].pointIndex]
 			if point then
 				local at, yards = a:closestTo(point)
-				return checkpoints[k].time - checkpoints[k].offset, at and (at - a.start), yards
+				return checkpoints[k].time - checkpoints[k].offset, at and (at - a.start), yards, checkpoints[k].time - checkpoints[k - 1].time
 			end
 		end
 	end
@@ -362,12 +364,18 @@ return function(ctx, common)
 			closerNow = closerNow + (simulated and flown and math.abs(flown - simulated) or 0)
 		end
 		local restore = override(lib.Sim, "NODE_STOPS", node, withJoin(lib.Sim.NODE_STOPS, node, from, to, point))
+		local tooClose = false
 		for i, a in ipairs(flights) do
-			local simulated, flown = checkpointTimes(lib, a, node)
+			local simulated, flown, _, gap = checkpointTimes(lib, a, node)
 			moved = moved + (simulated and simulated - before[i] or 0)
 			closerWith = closerWith + (simulated and flown and math.abs(flown - simulated) or 0)
+			-- a taxi node cannot be where the one before it is, or before it
+			tooClose = tooClose or (gap ~= nil and gap < STOP_MIN_GAP_SECONDS)
 		end
 		restore()
+		if tooClose then
+			return
+		end
 		if math.abs(moved / count) >= STOP_MIN_SECONDS and closerWith < closerNow then
 			local a = flights[1]
 			return {

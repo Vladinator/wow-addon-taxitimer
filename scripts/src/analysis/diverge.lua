@@ -16,6 +16,14 @@ local DIVERGE_NEAR = 8 -- yards from the track of the flight that landed that a 
 ---When a stop was asked for at a taxi node that is flown past, from the flights that asked: the latest it was asked and the flight still landed there, and the earliest it was asked and the flight went on past it. The point of no return is between the two.
 ---@alias AnalysisStopWindow fun(from: number, node: number, to: number): number?, number?
 
+---A stop that was asked for at a taxi node, and what the game did with it.
+---@class AnalysisStopPress
+---@field flight FlightAnalysis
+---@field node number The taxi node it was meant for.
+---@field asked number Seconds after take off it was asked.
+---@field notch number Seconds after take off the bar shows the taxi node at now, which is the last time it offers the stop.
+---@field landed boolean If the flight landed at the taxi node, and did not go on past it.
+
 ---Walks the samples of a flight that passed a taxi node and finds the longest stretch that was on the track of one that landed at it, whose end is where the two routes divide.
 ---@param passer FlightAnalysis
 ---@param lander FlightAnalysis
@@ -63,6 +71,7 @@ end
 ---@param analyses FlightAnalysis[]
 ---@return AnalysisDivergenceFinder
 ---@return AnalysisStopWindow
+---@return AnalysisStopPress[]
 return function(analyses)
 	-- the flights that landed at a taxi node, by the taxi node they came from and the one they landed at
 	local landers = {} ---@type table<string, FlightAnalysis[]>
@@ -78,6 +87,7 @@ return function(analyses)
 
 	-- the stops that were asked for, by the way of flying past the taxi node they were meant for
 	local landed, went = {}, {} ---@type table<string, number>, table<string, number>
+	local presses = {} ---@type AnalysisStopPress[]
 	for _, a in ipairs(analyses) do
 		if a.record.early and not a.noPosition and a.jumpTime == 0 and #a.track >= 2 then
 			local info = a:replay()
@@ -93,6 +103,9 @@ return function(analyses)
 							landed[key] = math.max(landed[key] or -math.huge, asked)
 						elseif ended > k then
 							went[key] = math.min(went[key] or math.huge, asked)
+						end
+						if ended >= k then
+							presses[#presses + 1] = { flight = a, node = checkpoints[k].nodeID, asked = asked, notch = checkpoints[k].time, landed = ended == k }
 						end
 						break
 					end
@@ -123,5 +136,5 @@ return function(analyses)
 		return best
 	end
 
-	return find, window
+	return find, window, presses
 end

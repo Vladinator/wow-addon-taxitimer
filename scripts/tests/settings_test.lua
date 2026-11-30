@@ -178,7 +178,7 @@ do
   w.SV:SetOption("timer", true)
   w.SV:SetOption("destination", false)
   check(s.category == "TaxiTimer" and s.registered and s.registered.name == "TaxiTimer", "the category is registered")
-  check(#s.settings == 8 and #s.dropdowns == 3 and #s.checkboxes == 5, "the same list is there")
+  check(#s.settings == 9 and #s.dropdowns == 3 and #s.checkboxes == 6, "the same list is there, and the one for keeping flights for analysis")
   check(s.settings[1].variable == "TAXITIMER_MODE" and s.settings[1].key == "mode" and s.settings[1].tbl == w.SV:GetOptions() and s.settings[1].varType == "string" and s.settings[1].default == "bar", "the mode is kept in the options")
   check(s.settings[3].variable == "TAXITIMER_TIMERPOSITION" and s.settings[3].varType == "string" and s.settings[3].default == "BOTTOMRIGHT", "so is the place of the timer")
   check(s.settings[4].variable == "TAXITIMER_TIMEROUTLINE" and s.settings[4].varType == "boolean" and s.settings[4].default == true, "and its outline")
@@ -279,13 +279,13 @@ end
 -- a game with no Edit Mode has the settings of the game
 do
   local w = world({ lem = false, settings = true, project = 2 })
-  check(w.calls.lem.addFrame == nil and #w.calls.visualization == 0 and w.settings.category == "TaxiTimer" and #w.settings.settings == 8, "a game with no Edit Mode has the settings of the game and nothing else")
+  check(w.calls.lem.addFrame == nil and #w.calls.visualization == 0 and w.settings.category == "TaxiTimer" and #w.settings.settings == 9, "a game with no Edit Mode has the settings of the game and nothing else")
 end
 
 -- the main game without the library: only the settings of the game
 do
   local w = world({ lem = false, settings = true })
-  check(w.calls.lem.addFrame == nil and #w.settings.settings == 8, "without the Edit Mode there are still the settings of the game")
+  check(w.calls.lem.addFrame == nil and #w.settings.settings == 9, "without the Edit Mode there are still the settings of the game")
 end
 
 print(failures == 0 and "all good" or (failures .. " checks failed"))

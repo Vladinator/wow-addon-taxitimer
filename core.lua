@@ -49,6 +49,7 @@ local SV do
 	---@class TaxiTimerDBOptions
 	---@field public debug boolean Enable debug which may display additional elements.
 	---@field public record boolean Enable dumping of flight records for later anaysis.
+	---@field public collect boolean Keep the flights that differ from the estimate (and the ones the estimate does not know) for later analysis, which the player can share.
 	---@field public mode VisualizationMode How the flight is shown.
 	---@field public bar VisualizationBarPoint
 	---@field public timer boolean If the bar shows the time left.
@@ -75,6 +76,7 @@ local SV do
 		options = {
 			debug = false,
 			record = false,
+			collect = true,
 			mode = "bar",
 			bar = { "TOP", "TOP", 0, -110 },
 			timer = true,
@@ -156,6 +158,21 @@ local SV do
 		while #entries > maxEntries do
 			table.remove(entries, 1)
 		end
+	end
+
+	---@return number flights
+	---@return number gossipFlights
+	function SV:CountRecords()
+		return #self:Get("flights"), #self:Get("gossipFlights")
+	end
+
+	---@return number flightsRemoved
+	---@return number gossipFlightsRemoved
+	function SV:WipeRecords()
+		local flightsRemoved, gossipFlightsRemoved = self:CountRecords()
+		table.wipe(TaxiTimerDB.flights)
+		table.wipe(TaxiTimerDB.gossipFlights)
+		return flightsRemoved, gossipFlightsRemoved
 	end
 
 	---@param maxFlights number
@@ -1609,6 +1626,77 @@ local Timer do
 
 end
 
+-- Which of the flights that are recorded are kept in the saved variables when the player does not record everything: the ones that took another time than the estimate says, the ones the estimate does not know, and the stops that were asked for.
+---@class RecordKeeping
+local RecordKeeping = {}
+
+RecordKeeping.MAX_FLIGHTS = 50 -- the oldest are dropped once we keep more than this
+RecordKeeping.MAX_GOSSIP_FLIGHTS = 30
+RecordKeeping.MIN_SECONDS = 5 -- seconds the flight must differ from the estimate by
+RecordKeeping.MIN_SHARE = 0.02 -- or this share of it, if that is more
+RecordKeeping.MAP_CHANGE_SECONDS = 10 -- seconds more for a flight that changes map, as the loading is not part of the estimate
+RecordKeeping.MAX_PER_ROUTE = 3 -- how many of the same route are kept, the same flight again adds nothing
+RecordKeeping.MAX_PER_ROUTE_STOPS = 6 -- the same for stops that were asked for, which say where it can no longer be done
+
+-- The seconds the flight took, going by the times that were written down.
+---@param record FlightRecord
+---@return number? seconds
+function RecordKeeping.Duration(record)
+	local first, last = record.firstTaxi, record.lastTaxi
+	if not first or not last then
+		return nil
+	end
+	local started = ((record.lastGround or first) + first) / 2
+	local ended = (last + (record.landed or last)) / 2
+	return ended - started
+end
+
+---@param record FlightRecord
+---@return boolean
+local function ChangesMap(record)
+	local samples = record.samples
+	for i = 2, #samples do
+		if samples[i][5] ~= samples[i - 1][5] then
+			return true
+		end
+	end
+	return false
+end
+
+---@param route number[]
+---@return string
+local function RouteKey(route)
+	return table.concat(route, ">")
+end
+
+---@param record FlightRecord
+---@param kept FlightRecord[]
+---@return boolean
+function RecordKeeping.Worth(record, kept)
+	local key = RouteKey(record.route)
+	local same = 0
+	for _, other in ipairs(kept) do
+		if type(other.route) == "table" and RouteKey(other.route) == key then
+			same = same + 1
+		end
+	end
+	if record.early then
+		return same < RecordKeeping.MAX_PER_ROUTE_STOPS
+	end
+	if same >= RecordKeeping.MAX_PER_ROUTE then
+		return false
+	end
+	if (record.estimate or 0) <= 0 or #record.points == 0 then
+		return true -- the flight is not known
+	end
+	local seconds = RecordKeeping.Duration(record)
+	if not seconds then
+		return false
+	end
+	local least = max(RecordKeeping.MIN_SECONDS, record.estimate * RecordKeeping.MIN_SHARE) + (ChangesMap(record) and RecordKeeping.MAP_CHANGE_SECONDS or 0)
+	return abs(seconds - record.estimate) >= least
+end
+
 ---@class Recorder
 local Recorder do
 
@@ -1726,7 +1814,7 @@ local Recorder do
 	---@param info TaxiTimerLib-1.0_FlightInfo
 	function Recorder:Start(areaID, info)
 		current = nil
-		if not SV:GetOption("record") then
+		if not SV:GetOption("record") and not SV:GetOption("collect") then
 			return
 		end
 		local route = {} ---@type number[]
@@ -1848,8 +1936,13 @@ local Recorder do
 		end
 		local record = flight.record
 		record.landed = Round(GetTime() - record.clicked, 2)
-		SV:AddFlight(record)
-		SV:TrimFlights(RECORD_MAX_FLIGHTS)
+		if SV:GetOption("record") then
+			SV:AddFlight(record)
+			SV:TrimFlights(RECORD_MAX_FLIGHTS)
+		elseif RecordKeeping.Worth(record, SV:Get("flights")) then
+			SV:AddFlight(record)
+			SV:TrimFlights(RecordKeeping.MAX_FLIGHTS)
+		end
 	end
 
 end
@@ -1998,7 +2091,7 @@ local GossipDiscovery do
 	function GossipDiscovery:Land(record, seconds)
 		record.duration = Round(seconds, 2)
 		record.landing = GetPlayerPlace()
-		SV:AddGossipFlight(record, DISCOVERY_MAX_ENTRIES)
+		SV:AddGossipFlight(record, SV:GetOption("record") and DISCOVERY_MAX_ENTRIES or RecordKeeping.MAX_GOSSIP_FLIGHTS)
 		if SV:GetOption("debug") then
 			print("%s: the gossip flight was recorded: %.1f seconds (%s #%s).", addonName, record.duration, tostring(record.npcName or "?"), tostring(record.npcID or 0))
 		end
@@ -2403,7 +2496,7 @@ local GPS do
 	---@param npc GossipNPC Who the player talked to.
 	---@param options GossipOptionUIInfo[] The options of the window.
 	function GPS:Discover(option, npc, options)
-		if not SV:GetOption("record") then
+		if not SV:GetOption("record") and not SV:GetOption("collect") then
 			return
 		end
 		local draft = GossipDiscovery:Choose(option, npc, options)
@@ -2842,6 +2935,47 @@ local SettingsUI do
 			end
 		end
 
+		local collect = Settings.RegisterAddOnSetting(
+			category,
+			"TAXITIMER_COLLECT",
+			"collect",
+			SV:GetOptions(),
+			Settings.VarType.Boolean,
+			"Keep flights for analysis",
+			SV:GetDefaultOption("collect")
+		)
+		Settings.CreateCheckbox(category, collect, "Keeps the flights that took another time than the estimate says, and the ones the addon does not know, in the saved variables of the addon (a few at most). The file can be shared to help improve the estimates.")
+
+		if CreateSettingsButtonInitializer and StaticPopupDialogs and StaticPopup_Show then
+			StaticPopupDialogs["TAXITIMER_WIPE"] = {
+				text = "Remove the %d flights and %d gossip flights that are kept for analysis?",
+				button1 = YES,
+				button2 = NO,
+				OnAccept = function()
+					SV:WipeRecords()
+				end,
+				timeout = 0,
+				whileDead = true,
+				hideOnEscape = true,
+			}
+			local initializer = CreateSettingsButtonInitializer(
+				"Saved flights",
+				function()
+					return format("Remove %d flights", (SV:CountRecords()))
+				end,
+				function()
+					local flights, gossipFlights = SV:CountRecords()
+					if flights + gossipFlights == 0 then
+						return
+					end
+					StaticPopup_Show("TAXITIMER_WIPE", flights, gossipFlights)
+				end,
+				"Removes the flights that are kept for analysis. The estimates do not use them.",
+				true
+			)
+			Settings.RegisterInitializer(category, initializer)
+		end
+
 		Settings.RegisterAddOnCategory(category)
 	end
 
@@ -2897,19 +3031,25 @@ local AddOn do
 
 	---@param message string?
 	SlashCmdList[addonName] = function(message)
-		---@type "debug"|"record"?, string
+		---@type "debug"|"record"|"collect"|"wipe"?, string
 		local command = strmatch(strlower(message or ""), "^%s*(%S+)")
 		if command then
-			if command == "debug" or command == "record" then
+			if command == "debug" or command == "record" or command == "collect" then
 				local newValue = not SV:GetOption(command)
 				SV:SetOption(command, newValue)
 				print("%s %s %s.", addonName, command, newValue and "enabled" or "disabled")
+				return
+			elseif command == "wipe" then
+				local flights, gossipFlights = SV:WipeRecords()
+				print("%s removed %d saved flights and %d gossip flights.", addonName, flights, gossipFlights)
 				return
 			end
 		end
 		print("%s commands:", addonName)
 		print("    |cffFFFFFFdebug|r   (|cffFFFFFF%s|r) Enable destination tooltip information.", tostring(SV:GetOption("debug")))
-		print("    |cffFFFFFFrecord|r  (|cffFFFFFF%s|r) Records flights for later analysis.", tostring(SV:GetOption("record")))
+		print("    |cffFFFFFFrecord|r  (|cffFFFFFF%s|r) Records every flight for later analysis.", tostring(SV:GetOption("record")))
+		print("    |cffFFFFFFcollect|r (|cffFFFFFF%s|r) Records flights that differ from estimates for later analysis.", tostring(SV:GetOption("collect")))
+		print("    |cffFFFFFFwipe|r    Removes the flights that are kept (%d flights, %d gossip flights).", SV:CountRecords())
 	end
 
 end

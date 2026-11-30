@@ -12,6 +12,8 @@
 ---@field client? TaxiTimerLib-1.0_GameFlavor The game to use instead of the one the flights were recorded on.
 ---@field simFile? string
 ---@field coverage boolean
+---@field route number[] The taxi nodes of a route to show the simulation of.
+---@field compare number[] The numbers of the two flights to compare.
 ---@field paths string[] Text of the names of the taxi nodes to list the paths of.
 ---@field early boolean List the flights that asked to land early.
 ---@field checkpoints boolean Show when the taxi nodes along the way are reached.
@@ -38,7 +40,7 @@ return function(ctx)
 	---@param scriptPath string
 	---@return never
 	local function usage(scriptPath)
-		warn("usage: lua %s [SavedVariables/TaxiTimer.lua] [--wow=FOLDER] [--flight=N] [--all] [--speeds] [--joins] [--coverage] [--checkpoints] [--early] [--paths=TEXT] [--apply] [--thin] [--check] [--update-baseline] [--tolerance=1] [--prune[=MAP]] [--archive=FILE] [--no-archive] [--keep-old] [--worst=5] [--sim=FILE] [--no-suggest] [--client=mainline|forever|classic|vanilla] [--near=25] [--far=60]", scriptPath)
+		warn("usage: lua %s [SavedVariables/TaxiTimer.lua] [--wow=FOLDER] [--flight=N] [--all] [--speeds] [--joins] [--coverage] [--checkpoints] [--early] [--paths=TEXT] [--route=ID,ID,...] [--compare=N,M] [--apply] [--thin] [--check] [--update-baseline] [--tolerance=1] [--prune[=MAP]] [--archive=FILE] [--no-archive] [--keep-old] [--worst=5] [--sim=FILE] [--no-suggest] [--client=mainline|forever|classic|vanilla] [--near=25] [--far=60]", scriptPath)
 		os.exit(1)
 	end
 
@@ -54,6 +56,8 @@ return function(ctx)
 			checkpoints = false,
 			early = false,
 			paths = {},
+			route = {},
+			compare = {},
 			keepSuperseded = false,
 			archivePath = ctx.dataDir .. "/recordings.lua",
 			apply = false,
@@ -102,6 +106,13 @@ return function(ctx)
 				opts.coverage = true
 			elseif option:match("^--paths=.+$") then
 				opts.paths[#opts.paths + 1] = option:match("^--paths=(.+)$")
+			elseif option:match("^--route=[%d,]+$") then
+				opts.route = {}
+				for id in option:gmatch("%d+") do
+					opts.route[#opts.route + 1] = tonumber(id) or 0
+				end
+			elseif option:match("^--compare=%d+,%d+$") then
+				opts.compare = { tonumber(option:match("=(%d+),")) or 0, tonumber(option:match(",(%d+)$")) or 0 }
 			elseif option == "--early" then
 				opts.early = true
 			elseif option == "--checkpoints" then
