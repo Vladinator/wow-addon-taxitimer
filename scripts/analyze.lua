@@ -88,6 +88,7 @@ local printRoute = dofile(scriptDir .. "/src/analysis/route.lua")(loadData)
 local printCompare = dofile(scriptDir .. "/src/analysis/compare.lua")()
 local checkBaseline = dofile(scriptDir .. "/src/analysis/check.lua")(ctx)
 local printGossip = dofile(scriptDir .. "/src/analysis/gossip.lua")(ctx)
+local gossipDb = dofile(scriptDir .. "/src/analysis/gossipdb.lua")(ctx)
 
 local printf, warn = ctx.util.printf, ctx.util.warn
 
@@ -243,7 +244,29 @@ if #opts.paths > 0 then
 	shown = shown + 1
 end
 
-printGossip(gossipRecords, loadData, getClient)
+local resolved = printGossip(gossipRecords, loadData, getClient, analyses, gossipDb.read())
+if opts.apply and #resolved > 0 then
+	-- an option that two flights say different things about is not written
+	local byOption, conflicts = {}, {} ---@type table<string, GossipDbEntry>, table<string, boolean>
+	for _, entry in ipairs(resolved) do
+		local key = entry.flavor .. " " .. entry.id
+		local other = byOption[key]
+		if other and (other.from ~= entry.from or other.to ~= entry.to) then
+			conflicts[key] = true
+		end
+		byOption[key] = byOption[key] or entry
+	end
+	local entries = {} ---@type GossipDbEntry[]
+	for _, entry in ipairs(resolved) do
+		if not conflicts[entry.flavor .. " " .. entry.id] then
+			entries[#entries + 1] = entry
+		end
+	end
+	for key in pairs(conflicts) do
+		print("  not written: the flights of the gossip option " .. key .. " do not agree on where it goes")
+	end
+	printf("\n%d gossip option%s written to %s\n", gossipDb.write(entries), #entries == 1 and "" or "s", gossipDb.file)
+end
 
 if shown == 0 then
 	print("\nuse --flight=N or --all to see the details of flights, --speeds for the speed of each path, --joins for how the taxi nodes were flown past, --coverage for where to fly next")

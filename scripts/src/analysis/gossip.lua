@@ -22,9 +22,10 @@ local APART_SECONDS = 3 -- and the next one has to be this much further off for 
 ---@field error number The estimate minus the seconds the flight took.
 ---@field startYards number How far the start was from the taxi node.
 ---@field endYards? number How far the end was from the taxi node.
+---@field named boolean If the option that was chosen has the name of the place the flight goes to in it.
 
 ---@param ctx AnalysisContext
----@return fun(entries: GossipFlightRecord[], loadData: TaxiDataLoader, getClient: fun(record: { flavor?: TaxiTimerLib-1.0_GameFlavor, project?: number }): TaxiTimerLib-1.0_GameFlavor)
+---@return fun(entries: GossipFlightRecord[], loadData: TaxiDataLoader, getClient: (fun(record: { flavor?: TaxiTimerLib-1.0_GameFlavor, project?: number }): TaxiTimerLib-1.0_GameFlavor), analyses: FlightAnalysis[], known: table<string, table<number, number[]>>): GossipDbEntry[]
 return function(ctx)
 	local util = ctx.util
 	local printf, warn = util.printf, util.warn
@@ -72,6 +73,30 @@ return function(ctx)
 		return best, bestSwap
 	end
 
+	-- if the flight ended where the game gives no position (a loading screen or an instance), so it is not known where it landed and the seconds it flew are only the start of it
+	---@param entry GossipFlightRecord
+	---@return boolean
+	local function endedUnseen(entry)
+		local landing = entry.landing
+		return not landing or not landing.x or not landing.y or (landing.x == 0 and landing.y == 0)
+	end
+
+	-- the text of what the player chose
+	---@param entry GossipFlightRecord
+	---@return string
+	local function chosenText(entry)
+		local choices = type(entry.choices) == "table" and entry.choices or {}
+		local choice = choices[#choices]
+		return choice and choice.name and choice.name:lower() or ""
+	end
+
+	-- the name of a taxi node without the name of where it is
+	---@param name string
+	---@return string
+	local function baseName(name)
+		return ((name:match("^([^,]+)")) or name):lower()
+	end
+
 	---@param entry GossipFlightRecord
 	---@param data TaxiData
 	---@return GossipCandidate[]? candidates Nothing if the place of the flight is not known.
@@ -88,10 +113,11 @@ return function(ctx)
 		end
 		local landing = entry.landing
 		local ends = {} ---@type GossipNearNode[]
-		if landing and landing.x and landing.y and landing.map then
+		if landing and landing.x and landing.y and landing.map and not endedUnseen(entry) then
 			ends = nodesNear(data, swap and landing.y or landing.x, swap and landing.x or landing.y, landing.map, END_YARDS)
 		end
 		local seconds = entry.duration
+		local text = chosenText(entry)
 		local candidates = {} ---@type GossipCandidate[]
 		local lib = data.lib
 		for _, from in ipairs(starts) do
@@ -113,12 +139,17 @@ return function(ctx)
 							error = seconds and info.duration - seconds or 0,
 							startYards = from.yards,
 							endYards = to.yards,
+							named = text ~= "" and text:find(baseName(data.nodeName(to.id)), 1, true) ~= nil,
 						}
 					end
 				end
 			end
 		end
 		table.sort(candidates, function(a, b)
+			-- the place the option names comes first
+			if a.named ~= b.named then
+				return a.named
+			end
 			if seconds and abs(a.error) ~= abs(b.error) then
 				return abs(a.error) < abs(b.error)
 			end
@@ -144,9 +175,34 @@ return function(ctx)
 		return #names > 0 and table.concat(names, "; ") or "none seen"
 	end
 
-	return function(entries, loadData, getClient)
+	-- the taxi map the recorded flights that have a taxi node in their route were on
+	---@param analyses FlightAnalysis[]
+	---@param node number
+	---@return number? area
+	local function areaOf(analyses, node)
+		local counts = {} ---@type table<number, number>
+		local best ---@type number?
+		for _, a in ipairs(analyses) do
+			local area = a.record.area
+			if area and not a.incomplete then
+				for _, id in ipairs(a.record.route or {}) do
+					if id == node then
+						counts[area] = (counts[area] or 0) + 1
+						if not best or counts[area] > counts[best] then
+							best = area
+						end
+						break
+					end
+				end
+			end
+		end
+		return best
+	end
+
+	return function(entries, loadData, getClient, analyses, known)
+		local resolved = {} ---@type GossipDbEntry[]
 		if #entries == 0 then
-			return
+			return resolved
 		end
 		printf("\n%d gossip flight%s (a gossip option put the player on a flight we have nothing for)\n", #entries, #entries == 1 and "" or "s")
 		for index, entry in ipairs(entries) do
@@ -163,6 +219,10 @@ return function(ctx)
 			else
 				print("   no landing was seen (logged out, or it is still the flight in progress)")
 			end
+			local unseen = entry.duration ~= nil and endedUnseen(entry)
+			if unseen then
+				print("   it ended where the game gives no position (a loading screen or an instance), so it flew longer than that and it is not known where it landed")
+			end
 			if not data then
 				warn("   no taxi data: %s", tostring(err))
 			else
@@ -173,20 +233,35 @@ return function(ctx)
 					print("   no path between the taxi nodes close to where it started and ended")
 				else
 					local first, second = candidates[1], candidates[2]
-					local likely = entry.duration and abs(first.error) <= CLOSE_SECONDS and (not second or abs(second.error) - abs(first.error) >= APART_SECONDS)
+					-- a flight that ended in a loading screen is longer than the seconds it was seen for, so a flight is not too long for it
+					local close = entry.duration and (abs(first.error) <= CLOSE_SECONDS or (unseen and first.error >= -CLOSE_SECONDS))
+					local likely = close and (first.named or not second or abs(second.error) - abs(first.error) >= APART_SECONDS)
 					for i = 1, math.min(MAX_SHOWN, #candidates) do
 						local c = candidates[i]
-						printf("   %s %s (%d) > %s (%d): %.1f sec%s, %.0f yd from the start%s\n", i == 1 and likely and "likely" or "      ", data.nodeName(c.from), c.from, data.nodeName(c.to), c.to,
-							c.estimate, entry.duration and format(" (%+.1f)", c.error) or "", c.startYards, c.endYards and format(", %.0f yd from the end", c.endYards) or "")
+						printf("   %s %s (%d) > %s (%d): %.1f sec%s, %.0f yd from the start%s%s\n", i == 1 and likely and "likely" or "      ", data.nodeName(c.from), c.from, data.nodeName(c.to), c.to,
+							c.estimate, entry.duration and format(" (%+.1f)", c.error) or "", c.startYards, c.endYards and format(", %.0f yd from the end", c.endYards) or "", c.named and ", the option names it" or "")
 					end
 					if #candidates > MAX_SHOWN then
 						printf("   and %d more\n", #candidates - MAX_SHOWN)
 					end
 					if likely and choice and choice.id then
-						printf("   to add to GossipToFlight: [%d] = { <taxi map>, %d, <taxi map>, %d }, -- %s > %s\n", choice.id, first.from, first.to, data.nodeName(first.from), data.nodeName(first.to))
+						local flavor = getClient(entry)
+						local has = known[flavor] and known[flavor][choice.id]
+						local fromArea, toArea = areaOf(analyses, first.from), areaOf(analyses, first.to)
+						if has then
+							printf("   already in GossipToFlight: %s > %s%s\n", data.nodeName(has[2]), data.nodeName(has[4]), (has[2] == first.from and has[4] == first.to) and "" or ", which is not what this flight says")
+						elseif unseen and not first.named then
+							print("   not written: it ended unseen and the option does not name the place, so it could be another flight that takes longer")
+						elseif not fromArea or not toArea then
+							printf("   to add to GossipToFlight: [%d] = { %s, %d, %s, %d }, -- %s > %s (no recorded flight tells the taxi map of %s)\n", choice.id, tostring(fromArea or "<taxi map>"), first.from, tostring(toArea or "<taxi map>"), first.to, data.nodeName(first.from), data.nodeName(first.to), fromArea and data.nodeName(first.to) or data.nodeName(first.from))
+						else
+							printf("   to add to GossipToFlight: [%d] = { %d, %d, %d, %d }, -- %s > %s\n", choice.id, fromArea, first.from, toArea, first.to, data.nodeName(first.from), data.nodeName(first.to))
+							resolved[#resolved + 1] = { flavor = flavor, id = choice.id, fromArea = fromArea, from = first.from, toArea = toArea, to = first.to, comment = format("%s > %s", data.nodeName(first.from), data.nodeName(first.to)) }
+						end
 					end
 				end
 			end
 		end
+		return resolved
 	end
 end

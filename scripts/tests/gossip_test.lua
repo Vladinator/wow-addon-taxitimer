@@ -96,7 +96,7 @@ local function world(opts)
     ipairs = ipairs, pairs = pairs, tonumber = tonumber, strsplit = function(sep, s) local t = {} for part in (s .. sep):gmatch("(.-)" .. sep) do t[#t + 1] = part end return table.unpack(t) end,
     TTL = {
       Sim = { FLAVOR = "mainline" }, FLAVOR = { mainline = "mainline", classic = "classic", forever = "forever", vanilla = "vanilla" },
-      IsFlightPathValid = function(from, to) return (from == 63 and to == 22) or (from == 62 and to == 27 and not opts.invalid) end,
+      IsFlightPathValid = function(from, to) return (from == 63 and to == 22) or (from == 2928 and to == 2962) or (from == 62 and to == 27 and not opts.invalid) end,
       GameAPI = { GetFlightInfoFromNodeIDs = function(ids, areaID, toAreaID)
         calls[#calls + 1] = { "info", ids[1], ids[2], areaID, toAreaID }
         return { duration = 100 }

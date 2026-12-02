@@ -3065,6 +3065,7 @@ local GossipFlight do
 		[TTL.FLAVOR.mainline] = {
 			[33157] = { 1209, 62, 1209, 27 }, -- Nighthaven, Moonglade > Rut'theran Village, Teldrassil
 			[33160] = { 1209, 63, 1209, 22 }, -- Nighthaven, Moonglade > Thunder Bluff, Mulgore
+			[142212] = { 2276, 2928, 2276, 2962 }, -- Dornogal, Isle of Dorn > Gundargaz, The Ringing Deeps
 		},
 	}
 

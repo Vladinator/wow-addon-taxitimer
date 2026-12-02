@@ -25,6 +25,7 @@ sim.AREA_DISTANCE_SCALE = {
 
 -- Taxi nodes where the game flies into the node and back out when passing through it, whole paths, however much the paths in and out run alongside each other (see `SKIP_RETRACED`).
 sim.RETRACE_EXCEPTIONS = {
+	[31] = true, -- Thalanaar, Feralas
 }
 
 -- How the game flies past a taxi node where it was seen to do it another way than the rules of the simulation give.

@@ -80,7 +80,9 @@ end
 do
   local sv = text:find("---@class SV\nlocal SV do", 1, true)
   local stop = text:find("---@class Visualization", sv, true)
-  local world = { type = type, pairs = pairs, setmetatable = setmetatable, rawget = rawget, table = table, TaxiTimerDB = nil }
+  -- the game has `table.wipe`, which empties a table and keeps it
+  local gameTable = setmetatable({ wipe = function(list) for key in pairs(list) do list[key] = nil end end }, { __index = table })
+  local world = { type = type, pairs = pairs, setmetatable = setmetatable, rawget = rawget, table = gameTable, TaxiTimerDB = nil }
   setmetatable(world, { __newindex = function(t, k, v) rawset(t, k, v) end })
   local SV = assert(load(text:sub(sv, stop - 1) .. "\nreturn SV", "sv", "t", world))()
   SV:Init()
