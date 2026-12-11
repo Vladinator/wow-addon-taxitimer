@@ -16,7 +16,7 @@
 ---@field estimate number
 
 ---@param ctx AnalysisContext
----@return fun(analyses: FlightAnalysis[], superseded: string[], source: string, worstSeconds: number)
+---@return fun(analyses: FlightAnalysis[], superseded: string[], guarded: string[], source: string, worstSeconds: number)
 return function(ctx)
 	local util = ctx.util
 	local printf = util.printf
@@ -89,6 +89,17 @@ return function(ctx)
 		end
 	end
 
+	---@param guarded string[]
+	local function printGuarded(guarded)
+		if #guarded > 0 then
+			print("These started away from their recorded route (a bug of the addon), so they are left out to keep them from changing the sim file")
+			for _, note in ipairs(guarded) do
+				print("  " .. note)
+			end
+			print()
+		end
+	end
+
 	---@param areas table<string, AnalysisArea>
 	---@param areaOrder string[]
 	local function printAreas(areas, areaOrder)
@@ -125,11 +136,12 @@ return function(ctx)
 		end
 	end
 
-	return function(analyses, superseded, source, worstSeconds)
+	return function(analyses, superseded, guarded, source, worstSeconds)
 		printf("%d flights in %s\n\n", #analyses, source)
 		printf("%4s  %-8s %6s  %8s %8s %8s %7s  %8s %8s  %8s %8s  %6s %6s  %s\n", "#", "client", "map", "estimate", "actual", "error", "error%", "now", "off now", "est yd", "flown yd", "speed", "flown", "route")
 		local areas, areaOrder, worst = listFlights(analyses, worstSeconds)
 		printLegend()
+		printGuarded(guarded)
 		printSuperseded(superseded)
 		printAreas(areas, areaOrder)
 		printWorst(worst, worstSeconds)

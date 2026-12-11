@@ -78,6 +78,7 @@ local mirrorChanges, mirrorAll = dofile(scriptDir .. "/src/analysis/mirror.lua")
 local parseOptions = dofile(scriptDir .. "/src/analysis/options.lua")(ctx)
 local loadRecords = dofile(scriptDir .. "/src/analysis/records.lua")(ctx)
 local leaveOutSuperseded = dofile(scriptDir .. "/src/analysis/superseded.lua")(ctx)
+local guards = dofile(scriptDir .. "/src/analysis/guards.lua")(ctx)
 local printSummary = dofile(scriptDir .. "/src/analysis/summary.lua")(ctx)
 local printSpeeds = dofile(scriptDir .. "/src/analysis/speeds.lua")(ctx)
 local printCoverage = dofile(scriptDir .. "/src/analysis/coverage.lua")(ctx)
@@ -169,6 +170,7 @@ local function suggestChanges(analyses)
 			ctx.reload()
 		end
 		analyses = analyzeFlights(true)
+		guards.apply(analyses)
 		if not opts.keepSuperseded then
 			leaveOutSuperseded(analyses)
 		end
@@ -204,11 +206,12 @@ local function printDetails(analyses)
 end
 
 local analyses = analyzeFlights()
+local guarded = guards.apply(analyses)
 local superseded = opts.keepSuperseded and {} or leaveOutSuperseded(analyses)
 if opts.check or opts.updateBaseline then
 	os.exit(checkBaseline(analyses, opts) and 0 or 1)
 end
-printSummary(analyses, superseded, source, opts.worstSeconds)
+printSummary(analyses, superseded, guarded, source, opts.worstSeconds)
 
 if opts.suggest and #analyses > 0 then
 	analyses = suggestChanges(analyses)
