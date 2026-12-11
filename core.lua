@@ -2664,6 +2664,13 @@ local State do
 		State:OnTakeTaxiNode(slotIndex)
 	end)
 
+	-- Update the state when the taxi map open event fires.
+	local frame = CreateFrame("Frame")
+	RegisterFrameEvent(frame, "TAXIMAP_OPENED")
+	frame:SetScript("OnEvent", function()
+		State:Update(true)
+	end)
+
 end
 
 ---@type table<string, AddOnManifest>?
@@ -2677,15 +2684,14 @@ local Frames do
 	Frames = {}
 
 	Frames.FlightMapFrame = {
-		OnLoad = function(_, frame)
-			frame:HookScript("OnShow", function() State:Update(true) end)
+		OnLoad = function()
 			hooksecurefunc(FlightMap_FlightPointPinMixin, "OnMouseEnter", function(...) State:OnEnter(...) end)
 		end,
 	}
 
 	Frames.TaxiFrame = {
 		OnLoad = function(manifest, frame)
-			frame:HookScript("OnShow", function() State:Update(true) if manifest.OnShow then manifest:OnShow() end end)
+			frame:HookScript("OnShow", function() if manifest.OnShow then manifest:OnShow() end end)
 		end,
 		OnShow = function(manifest)
 			for i = 1, NumTaxiNodes(), 1 do

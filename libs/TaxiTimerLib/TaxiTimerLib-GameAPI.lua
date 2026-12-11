@@ -12,10 +12,10 @@ local api = {} ---@class TaxiTimerLib-1.0_GameAPI
 ---@field public areaID? number The taxi map.
 ---@field public from? TaxiNodeInfo The taxi node the player is at.
 ---@field public nodes table<number, TaxiNodeInfo> The taxi nodes of the taxi map by slot, which is what the routes of the game are made of.
----@field public otherNodes table<number, TaxiNodeInfo> The taxi nodes by slot of the other taxi map that is shown, for the slots `nodes` does not have.
----@field public otherMaps table<number, boolean> The taxi maps `otherNodes` was filled from.
----@field public shown table<number, boolean> The ids of the taxi nodes of `nodes` and `otherNodes`, which are the ones the taxi map shows.
----@field public otherConflict? boolean If the slots of another taxi map are not the same as the ones of the taxi map we are on, so they can not be used.
+---@field public otherNodes table<number, TaxiNodeInfo> The taxi nodes by slot from other maps, for slots `nodes` lacks.
+---@field public otherMaps table<number, boolean> The maps already searched for `otherNodes`.
+---@field public shown table<number, boolean> The ids of the taxi nodes in `nodes` and `otherNodes`.
+---@field public otherConflict? boolean If a map had slots that disagree with ours and was skipped.
 
 -- The taxi map as it was last looked at.
 api.TaxiMap = { nodes = {}, otherNodes = {}, otherMaps = {}, shown = {} } ---@type TaxiTimerLib-1.0_TaxiMap
@@ -76,34 +76,95 @@ function api.UpdateTaxiMap(forceUpdate)
 	return true
 end
 
--- A flight between two taxi maps has taxi nodes on both, and the game only lists the ones of the taxi map we are on.
--- The route has the slot of the ones that are missing, so the list of the taxi map that is shown is used for them, if
--- its slots are the same as the ones of the taxi map we are on.
-local function AddShownTaxiMap()
-	local frame = _G["FlightMapFrame"] ---@type { GetMapID?: fun(self: table): number? }?
-	local mapID = frame and frame.GetMapID and frame:GetMapID()
-
-	if type(mapID) ~= "number" or mapID == TaxiMap.areaID or TaxiMap.otherMaps[mapID] then
+-- Adds the taxi nodes of another map for slots we lack, unless its slots disagree with ours.
+---@param mapID number
+local function AddTaxiMap(mapID)
+	if mapID == TaxiMap.areaID or TaxiMap.otherMaps[mapID] then
 		return
 	end
 
 	TaxiMap.otherMaps[mapID] = true
 
 	local nodes = C_TaxiMap.GetAllTaxiNodes(mapID)
+	if not nodes then
+		return
+	end
+
 	for i = 1, #nodes do
 		local node = nodes[i]
-		local known = TaxiMap.nodes[node.slotIndex]
+		local known = TaxiMap.nodes[node.slotIndex] or TaxiMap.otherNodes[node.slotIndex]
 
 		if known and known.nodeID ~= node.nodeID then
-			-- the slots mean something else on the other taxi map, so none of them can be used
-			table.wipe(TaxiMap.otherNodes)
 			TaxiMap.otherConflict = true
-			UpdateShown()
 			return
 		end
+	end
 
-		if not known and not TaxiMap.otherConflict then
+	for i = 1, #nodes do
+		local node = nodes[i]
+		if not TaxiMap.nodes[node.slotIndex] then
 			TaxiMap.otherNodes[node.slotIndex] = node
+		end
+	end
+end
+
+-- All continents, then all zones. `GetAllTaxiNodes` only returns the slots on the map asked for, so nodes on
+-- another map or layer (like Zaralek Cavern) need that map's id.
+local otherTaxiMaps ---@type number[]?
+
+---@return number[]
+local function GetOtherTaxiMaps()
+	if otherTaxiMaps then
+		return otherTaxiMaps
+	end
+
+	otherTaxiMaps = {}
+	local types = Enum and Enum.UIMapType
+
+	if not C_Map or not C_Map.GetMapChildrenInfo or not types then
+		return otherTaxiMaps
+	end
+
+	local seen = {} ---@type table<number, boolean>
+
+	-- the cosmic map, and Azeroth for games without one
+	for _, mapType in ipairs({ types.Continent, types.Zone }) do
+		for _, root in ipairs({ 946, 947 }) do
+			local children = C_Map.GetMapChildrenInfo(root, mapType, true)
+			if children then
+				for _, child in ipairs(children) do
+					if not seen[child.mapID] then
+						seen[child.mapID] = true
+						otherTaxiMaps[#otherTaxiMaps + 1] = child.mapID
+					end
+				end
+			end
+		end
+	end
+
+	return otherTaxiMaps
+end
+
+-- Finds the taxi nodes of route slots that are on another map, searching maps until none are missing.
+---@param slots number[] The slots of the route.
+local function FindMissingSlots(slots)
+	local function missing()
+		for i = 1, #slots do
+			if not TaxiMap.nodes[slots[i]] and not TaxiMap.otherNodes[slots[i]] then
+				return true
+			end
+		end
+		return false
+	end
+
+	if not missing() then
+		return
+	end
+
+	for _, mapID in ipairs(GetOtherTaxiMaps()) do
+		AddTaxiMap(mapID)
+		if not missing() then
+			break
 		end
 	end
 
@@ -164,21 +225,24 @@ function api.GetRouteNodes(to, from)
 		return
 	end
 
-	AddShownTaxiMap()
-
-	local taxiNodes, otherNodes = TaxiMap.nodes, TaxiMap.otherNodes
 	local nodes = {} ---@type TaxiTimerLib-1.0_TaxiRouteNode[]
 	local slotIndex = to.slotIndex
-	---@type number?
 	local numRoutes = GetNumRoutes(slotIndex)
 
 	if type(numRoutes) ~= "number" then
 		return -- the taxi map is not open
 	end
 
-	local added = {} ---@type table<TaxiNodeInfo, boolean>
+	-- find the nodes of slots on other maps first
+	local slots = {} ---@type number[]
+	for routeIndex = 1, numRoutes do
+		slots[#slots + 1] = TaxiGetNodeSlot(slotIndex, routeIndex, true)
+		slots[#slots + 1] = TaxiGetNodeSlot(slotIndex, routeIndex, false)
+	end
+	FindMissingSlots(slots)
 
-	local TaxiGetNodeSlot = TaxiGetNodeSlot ---@type fun(slotIndex: number, routeIndex: number, flag: boolean): number?
+	local taxiNodes, otherNodes = TaxiMap.nodes, TaxiMap.otherNodes
+	local added = {} ---@type table<TaxiNodeInfo, boolean>
 
 	for routeIndex = 1, numRoutes do
 		local sourceSlotIndex = TaxiGetNodeSlot(slotIndex, routeIndex, true)
@@ -242,7 +306,11 @@ end
 ---@param nodeID number
 ---@return MapTaxiNodeInfo?
 function api.GetTaxiMapNodeByID(areaID, nodeID)
-	for _, node in ipairs(C_TaxiMap.GetTaxiNodesForMap(areaID) or {}) do
+	local children = C_TaxiMap.GetTaxiNodesForMap(areaID)
+	if not children then
+		return
+	end
+	for _, node in ipairs(children) do
 		if node.nodeID == nodeID then
 			return node
 		end
