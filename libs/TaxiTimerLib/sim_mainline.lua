@@ -78,6 +78,9 @@ sim.NODE_JOINS = {
 		[1858] = { [1863] = { 8, 4 } }, -- Meredil, Suramar > Hafr Fjall, Stormheim
 		[1863] = { [1858] = { 6, 5 } }, -- Hafr Fjall, Stormheim > Meredil, Suramar
 	},
+	[1965] = { -- Nesingwary's Gameland, Zuldazar
+		[2078] = { [2126] = { 10, 3 } }, -- Fort Victory, Nazmir > Scaletrader Post, Zuldazar
+	},
 	[2058] = { -- Staghelm Point, Silithus
 		[386] = { [653] = { 14, 5 } }, -- Mossy Pile, Un'Goro Crater > Oasis of Vir'sar, Uldum
 		[653] = { [41] = { 17, 4 }, [386] = { 17, 4 } }, -- Oasis of Vir'sar, Uldum > Feathermoon, Feralas; Mossy Pile, Un'Goro Crater
@@ -87,6 +90,9 @@ sim.NODE_JOINS = {
 	},
 	[2080] = { -- Grimwatt's Crash, Nazmir
 		[2145] = { [2112] = { 9, 6 } }, -- Verdant Hollow, Zuldazar > Vulture's Nest, Vol'dun
+	},
+	[2126] = { -- Scaletrader Post, Zuldazar
+		[1965] = { [2076] = { 6, 3 } }, -- Nesingwary's Gameland, Zuldazar > Atal'Gral, Zuldazar
 	},
 	[2137] = { -- Millstone Hamlet, Stormsong Valley
 		[2102] = { [2138] = { 2, 6 } }, -- Roughneck Camp, Tiragarde Sound > Fort Daelin, Stormsong Valley
