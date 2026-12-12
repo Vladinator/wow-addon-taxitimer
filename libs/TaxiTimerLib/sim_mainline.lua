@@ -61,17 +61,38 @@ sim.NODE_JOINS = {
 	[1382] = { -- Twilight Glade, Shadowmoon Valley
 		[1509] = { [1467] = { 8, 1 } }, -- Talon Watch, Spires of Arak > The Draakorium, Shadowmoon Valley
 	},
+	[1384] = { -- Exile's Rise, Shadowmoon Valley
+		[1468] = { [1462] = { 7, 7 } }, -- Elodor (Alliance), Shadowmoon Valley > Terokkar Refuge, Talador
+	},
 	[1447] = { -- Fort Wrynn (Alliance), Talador
 		[1448] = { [1645] = { 5, 5 } }, -- Redemption Rise, Talador > The Iron Front, Tanaan Jungle
+		[1450] = { [1440] = { 7, 5 } }, -- Shattrath City, Talador > Zangarra, Talador
+	},
+	[1468] = { -- Elodor (Alliance), Shadowmoon Valley
+		[1646] = { [1556] = { 14, 5 } }, -- Vault of the Earth, Tanaan Jungle > Tranquil Court, Shadowmoon Valley
+	},
+	[1502] = { -- The Ring of Trials, Nagrand
+		[1507] = { [1450] = { 7, 3 } }, -- Yrel's Watch, Nagrand > Shattrath City, Talador
 	},
 	[1506] = { -- Telaari Station, Nagrand
 		[1503] = { [1573] = { 7, 7 } }, -- Throne of the Elements, Nagrand > Nivek's Overlook, Nagrand
 	},
+	[1507] = { -- Yrel's Watch, Nagrand
+		[1502] = { [1572] = { 6, 5 } }, -- The Ring of Trials, Nagrand > Rilzit's Holdfast, Nagrand
+	},
+	[1754] = { -- The Witchwood, Highmountain
+		[1760] = { [1756] = { 6, 2 } }, -- Trueshot Lodge, Highmountain > Shipwreck Cove, Highmountain
+	},
+	[1856] = { -- Vengeance Point, Broken Shore
+		[1942] = { [1858] = { 10, 4 } }, -- Aalgen Point, Broken Shore > Meredil, Suramar
+	},
 	[1858] = { -- Meredil, Suramar
 		[1615] = { [1879] = { 13, 6 } }, -- Challiane's Terrace, Azsuna > Crimson Thicket, Suramar
-		[1879] = { [1615] = { 7, 1 } }, -- Crimson Thicket, Suramar > Challiane's Terrace, Azsuna
+		[1856] = { [1880] = { 9, 1 } }, -- Vengeance Point, Broken Shore > Irongrove Retreat, Suramar
+		[1879] = { [1615] = { 7, 1 }, [1880] = { 7, 3 } }, -- Crimson Thicket, Suramar > Challiane's Terrace, Azsuna; Irongrove Retreat, Suramar
 	},
 	[1859] = { -- Felblaze Ingress, Azsuna
+		[1615] = { [1774] = { 12, 4 } }, -- Challiane's Terrace, Azsuna > Dalaran
 		[1774] = { [1615] = { 13, 5 } }, -- Dalaran > Challiane's Terrace, Azsuna
 	},
 	[1879] = { -- Crimson Thicket, Suramar
@@ -80,6 +101,7 @@ sim.NODE_JOINS = {
 	},
 	[1965] = { -- Nesingwary's Gameland, Zuldazar
 		[2078] = { [2126] = { 10, 3 } }, -- Fort Victory, Nazmir > Scaletrader Post, Zuldazar
+		[2126] = { [2078] = { 6, 3 } }, -- Scaletrader Post, Zuldazar > Fort Victory, Nazmir
 	},
 	[2058] = { -- Staghelm Point, Silithus
 		[386] = { [653] = { 14, 5 } }, -- Mossy Pile, Un'Goro Crater > Oasis of Vir'sar, Uldum
@@ -91,14 +113,50 @@ sim.NODE_JOINS = {
 	[2080] = { -- Grimwatt's Crash, Nazmir
 		[2145] = { [2112] = { 9, 6 } }, -- Verdant Hollow, Zuldazar > Vulture's Nest, Vol'dun
 	},
+	[2084] = { -- Norwington Estate, Tiragarde Sound
+		[2102] = { [2074] = { 7, 3 } }, -- Roughneck Camp, Tiragarde Sound > Bridgeport, Tiragarde Sound
+	},
+	[2086] = { -- Brennadam, Stormsong Valley
+		[2060] = { [2085] = { 15, 5 } }, -- Hatherford, Tiragarde Sound > Tidecross, Stormsong Valley
+	},
+	[2101] = { -- The Amber Waves, Stormsong Valley
+		[2086] = { [2097] = { 5, 4 } }, -- Brennadam, Stormsong Valley > Deadwash, Stormsong Valley
+	},
+	[2102] = { -- Roughneck Camp, Tiragarde Sound
+		[2084] = { [2087] = { 8, 3 } }, -- Norwington Estate, Tiragarde Sound > Outrigger Post, Tiragarde Sound
+		[2137] = { [2084] = { 18, 4 } }, -- Millstone Hamlet, Stormsong Valley > Norwington Estate, Tiragarde Sound
+	},
+	[2110] = { -- Shatterstone Harbor, Vol'dun
+		[2112] = { [2119] = { 9, 5 } }, -- Vulture's Nest, Vol'dun > Sanctuary of the Devoted, Vol'dun
+	},
+	[2112] = { -- Vulture's Nest, Vol'dun
+		[2080] = { [2120] = { 11, 5 } }, -- Grimwatt's Crash, Nazmir > Tortaka Refuge, Vol'dun
+	},
+	[2114] = { -- Deadwood Cove, Vol'dun
+		[2119] = { [2148] = { 10, 5 } }, -- Sanctuary of the Devoted, Vol'dun > Mugamba Overlook, Zuldazar
+	},
 	[2126] = { -- Scaletrader Post, Zuldazar
 		[1965] = { [2076] = { 6, 3 } }, -- Nesingwary's Gameland, Zuldazar > Atal'Gral, Zuldazar
 	},
 	[2137] = { -- Millstone Hamlet, Stormsong Valley
 		[2102] = { [2138] = { 2, 6 } }, -- Roughneck Camp, Tiragarde Sound > Fort Daelin, Stormsong Valley
+		[2138] = { [2102] = { 6, 3 } }, -- Fort Daelin, Stormsong Valley > Roughneck Camp, Tiragarde Sound
+		[2442] = { [2102] = { 18, 5 } }, -- Overspark Expedition Camp, Mechagon > Roughneck Camp, Tiragarde Sound
+	},
+	[2138] = { -- Fort Daelin, Stormsong Valley
+		[2097] = { [2089] = { 8, 6 } }, -- Deadwash, Stormsong Valley > Seekers Vista, Stormsong Valley
+	},
+	[2564] = { -- Theater of Pain, Maldraxxus
+		[2561] = { [2558] = { 7, 4 } }, -- Renounced Bastille, Maldraxxus > The Spearhead, Maldraxxus
 	},
 	[2792] = { -- Maruukai, Ohn'ahran Plains
 		[2795] = { [2799] = { 10, 3 } }, -- Broadhoof Outpost, Ohn'ahran Plains > Rusza'thar Reach, Ohn'ahran Plains
+	},
+	[2806] = { -- Life Vault Ruins, The Waking Shores
+		[2805] = { [2807] = { 6, 3 } }, -- Wingrest Embassy, The Waking Shores > Ruby Life Pools, The Waking Shores
+	},
+	[2813] = { -- Algeth'era, Thaldraszus
+		[2817] = { [2810] = { 6, 4 } }, -- Skytop Observatory, The Waking Shores > Valdrakken, Thaldraszus
 	},
 	[2904] = { -- Eye of Ysera, The Emerald Dream
 		[2903] = { [2905] = { 11, 7 } }, -- Verdant Landing, The Emerald Dream > Wellspring Overlook, The Emerald Dream
@@ -128,14 +186,23 @@ sim.NODE_JOINS = {
 -- `[node] = { [from] = point }` is for every taxi node it goes on to, where the flights to more than one of them show the same place (the route divides in one place on the way, which all of them fly).
 -- This only moves where the taxi node is on the timeline, how long the flight takes is the same.
 sim.NODE_STOPS = {
+	[1450] = { -- Shattrath City, Talador
+		[1502] = { [1420] = 6, [1447] = 6 }, -- The Ring of Trials, Nagrand > Stormshield (Alliance), Ashran; Fort Wrynn (Alliance), Talador
+	},
 	[1745] = { -- Lorna's Watch, Stormheim
 		[1863] = { [1759] = 7 }, -- Hafr Fjall, Stormheim > Ironhorn Enclave, Highmountain
+	},
+	[1777] = { -- Sylvan Falls, Highmountain
+		[1880] = { [1760] = 7 }, -- Irongrove Retreat, Suramar > Trueshot Lodge, Highmountain
+	},
+	[1880] = { -- Irongrove Retreat, Suramar
+		[1858] = { [1777] = 2 }, -- Meredil, Suramar > Sylvan Falls, Highmountain
 	},
 	[2034] = { -- Hangman's Point, Drustvar
 		[2035] = { [2033] = 4 }, -- Fletcher's Hollow, Drustvar > Fallhaven, Drustvar
 	},
 	[2060] = { -- Hatherford, Tiragarde Sound
-		[2083] = { [2084] = 4 }, -- Tradewinds Market, Tiragarde Sound > Norwington Estate, Tiragarde Sound
+		[2083] = { [2084] = 4, [2086] = 4 }, -- Tradewinds Market, Tiragarde Sound > Norwington Estate, Tiragarde Sound; Brennadam, Stormsong Valley
 	},
 	[2084] = { -- Norwington Estate, Tiragarde Sound
 		[2060] = { [2102] = 10 }, -- Hatherford, Tiragarde Sound > Roughneck Camp, Tiragarde Sound
@@ -162,7 +229,6 @@ sim.NODE_SPEEDS = {
 	[252] = 45, -- Wyrmrest Temple, Dragonblight
 	[653] = 20, -- Oasis of Vir'sar, Uldum
 	[2137] = 50, -- Millstone Hamlet, Stormsong Valley
-	[2442] = 50, -- Overspark Expedition Camp, Mechagon
 }
 
 -- Taxi maps where a speed that was set by a path carries on into the next path (the flight does not go back to the speed of the taxi map as a path begins, a slow part of a path goes on past the taxi node).
@@ -205,13 +271,27 @@ sim.AREA_SPACING = {
 -- These speeds are not part of the client data, so they come from recorded flights. The first point of a path must have a speed.
 sim.PATH_SPEEDS = {
 	[4225] = { [1] = 30, [3] = 40, [6] = 45, [8] = 40 }, -- Fort Wrynn (Alliance), Talador > Zangarra, Talador
+	[4370] = { [1] = 30, [3] = 40, [4] = 45, [8] = 40, [9] = 30 }, -- The Ring of Trials, Nagrand > Yrel's Watch, Nagrand
+	[4375] = { [1] = 30, [3] = 40, [4] = 45, [7] = 40 }, -- Yrel's Watch, Nagrand > The Ring of Trials, Nagrand
+	[4447] = { [1] = 30, [3] = 40, [4] = 50, [8] = 40, [9] = 30 }, -- Shattrath City, Talador > The Ring of Trials, Nagrand
 	[4542] = { [7] = 40 }, -- Apexis Excavation, Spires of Arak > Exarch's Refuge, Talador
+	[4855] = { [1] = 30, [3] = 40, [10] = 30 }, -- Yrel's Watch, Nagrand > Rilzit's Holdfast, Nagrand
+	[5072] = { [1] = 15, [2] = 30, [3] = 40, [4] = 45, [5] = 50, [13] = 40, [14] = 30 }, -- Zangarra, Talador > Vault of the Earth, Tanaan Jungle
+	[5088] = { [1] = 15, [2] = 30, [3] = 40, [4] = 50, [15] = 40, [16] = 30 }, -- Vault of the Earth, Tanaan Jungle > Elodor (Alliance), Shadowmoon Valley
 	[5111] = { [8] = 35 }, -- Malo's Lookout, Tanaan Jungle > Aktar's Post, Tanaan Jungle
+	[5360] = { [1] = 15, [2] = 30, [9] = 45, [10] = 50, [11] = 40, [12] = 30, [13] = 20, [14] = 15 }, -- Lorlathil, Val'sharah > Challiane's Terrace, Azsuna
+	[5361] = { [5] = 45, [6] = 40, [7] = 35, [8] = 30 }, -- Challiane's Terrace, Azsuna > Lorlathil, Val'sharah
+	[5867] = { [4] = 30, [5] = 35, [7] = 40, [10] = 30 }, -- Irongrove Retreat, Suramar > Sylvan Falls, Highmountain
+	[5890] = { [1] = 15, [2] = 20, [3] = 30, [4] = 35, [6] = 30 }, -- Irongrove Retreat, Suramar > Lorlathil, Val'sharah
+	[5891] = { [1] = 15, [2] = 30, [10] = 35, [11] = 40, [12] = 45, [13] = 40, [14] = 25 }, -- Lorlathil, Val'sharah > Irongrove Retreat, Suramar
 	[5982] = { [1] = 50 }, -- Meredil, Suramar > Crimson Thicket, Suramar
 	[6124] = { [8] = 40, [9] = 30, [10] = 50, [11] = 20, [12] = 50 }, -- Dalaran > Deliverance Point, Broken Shore
 	[6466] = { [1] = 25, [3] = 40, [6] = 30, [8] = 15, [9] = 10 }, -- Barbthorn Ridge, Drustvar > Fallhaven, Drustvar
+	[6644] = { [1] = 15, [3] = 25, [4] = 40, [11] = 20 }, -- Kennings Lodge, Tiragarde Sound > Bridgeport, Tiragarde Sound
+	[6650] = { [1] = 20, [3] = 30, [4] = 40, [11] = 25, [12] = 15 }, -- Bridgeport, Tiragarde Sound > Tol Dagor, Tiragarde Sound
 	[6683] = { [1] = 15, [2] = 25, [3] = 40, [6] = 25 }, -- Watchman's Rise, Drustvar > Whitegrove Chapel, Drustvar
 	[6688] = { [1] = 15, [2] = 25, [3] = 40, [12] = 25 }, -- Arom's Stand, Drustvar > Fletcher's Hollow, Drustvar
+	[6765] = { [1] = 15, [2] = 25, [3] = 40, [11] = 25 }, -- Scaletrader Post, Zuldazar > Atal'Gral, Zuldazar
 	[6876] = { [1] = 10, [2] = 15, [3] = 25, [4] = 35, [5] = 40, [10] = 35, [11] = 25, [12] = 15 }, -- Tortaka Refuge, Vol'dun > Vulture's Nest, Vol'dun
 	[6932] = { [1] = 20, [3] = 30, [4] = 40, [19] = 25, [20] = 15 }, -- Millstone Hamlet, Stormsong Valley > Roughneck Camp, Tiragarde Sound
 	[6943] = { [1] = 40, [6] = 25 }, -- Atal'Gral, Zuldazar > Castaway Encampment, Zuldazar
@@ -244,6 +324,7 @@ sim.PATH_SPEEDS = {
 	[9591] = { [10] = 30, [11] = 20 }, -- Faerin's Advance, Azj-Kahet > Weaver's Lair, Azj-Kahet
 	[9751] = { [16] = 45, [17] = 40, [18] = 50 }, -- Gundargaz, The Ringing Deeps > Dornogal, Isle of Dorn
 	[9761] = { [1] = 45, [4] = 40, [5] = 30, [6] = 65, [7] = 100, [9] = 65, [10] = 45, [15] = 55, [16] = 35, [21] = 30 }, -- Dornogal, Isle of Dorn > Gundargaz, The Ringing Deeps
+	[10148] = { [1] = 50 }, -- Opportunity Point, The Ringing Deeps > Gutterville, The Ringing Deeps
 	[11186] = { [1] = 30, [3] = 45, [4] = 50, [8] = 45, [9] = 30 }, -- The Den, Harandar > Har'athir, Harandar
 }
 
@@ -256,6 +337,7 @@ sim.PATH_RAMPS = {
 	[4543] = { takeoff = { 15, 30, 40 } }, -- Stormshield (Alliance), Ashran > Wildwood Wash, Gorgrond
 	[4787] = { takeoff = { 15, 25, 40, 40, 40 } }, -- Stormshield (Alliance), Ashran > Shattrath City, Talador
 	[5052] = { takeoff = { 15, 30, 40 }, landing = { 40, 30, 25 } }, -- The Iron Front, Tanaan Jungle > Aktar's Post, Tanaan Jungle
+	[5053] = { takeoff = { 15, 30, 40 }, landing = { 40, 30, 25 } }, -- The Iron Front, Tanaan Jungle > Vault of the Earth, Tanaan Jungle
 	[5054] = { takeoff = { 15, 30, 40 }, landing = { 40, 30, 25 } }, -- Aktar's Post, Tanaan Jungle > Vault of the Earth, Tanaan Jungle
 	[5062] = { takeoff = { 15, 25, 30, 40 }, landing = { 40, 30 } }, -- The Iron Front, Tanaan Jungle > Lion's Watch, Tanaan Jungle
 	[5063] = { takeoff = { 15, 25, 30, 40 }, landing = { 40, 30 } }, -- Vault of the Earth, Tanaan Jungle > The Iron Front, Tanaan Jungle
@@ -264,16 +346,21 @@ sim.PATH_RAMPS = {
 	[5079] = { takeoff = { 15, 30, 40 }, landing = { 40, 30 } }, -- Bastion Rise, Gorgrond > The Iron Front, Tanaan Jungle
 	[5111] = { takeoff = { 15, 35, 40 } }, -- Malo's Lookout, Tanaan Jungle > Aktar's Post, Tanaan Jungle
 	[5119] = { takeoff = { 15, 30, 40 }, landing = { 45, 40, 30 } }, -- Vault of the Earth, Tanaan Jungle > Malo's Lookout, Tanaan Jungle
+	[5361] = { takeoff = { 30, 30, 40 } }, -- Challiane's Terrace, Azsuna > Lorlathil, Val'sharah
 	[5400] = { takeoff = { 15, 30, 40 }, landing = { 40, 20 } }, -- Ironhorn Enclave, Highmountain > Obsidian Overlook, Highmountain
 	[5843] = { takeoff = { 15, 30, 40 }, landing = { 30, 20 } }, -- Dalaran > Hafr Fjall, Stormheim
+	[5845] = { takeoff = { 15, 30, 40 }, landing = { 30, 20 } }, -- Crimson Thicket, Suramar > Hafr Fjall, Stormheim
+	[5867] = { takeoff = { 10, 15, 20 } }, -- Irongrove Retreat, Suramar > Sylvan Falls, Highmountain
 	[5857] = { takeoff = { 10, 15, 20, 30, 40 }, landing = { 40, 40, 40, 40, 40, 30 } }, -- Meredil, Suramar > Dalaran
 	[6124] = { takeoff = { 15, 30, 40 } }, -- Dalaran > Deliverance Point, Broken Shore
 	[6126] = { takeoff = { 30, 30, 40 }, landing = { 40, 30 } }, -- Deliverance Point, Broken Shore > Aalgen Point, Broken Shore
+	[6576] = { takeoff = { 25, 25 }, landing = { 25 } }, -- Atal'Dazar, Zuldazar > The Great Seal
 	[6675] = { takeoff = { 15, 25 }, landing = { 25 } }, -- Arom's Stand, Drustvar > Watchman's Rise, Drustvar
 	[6677] = { takeoff = { 15, 25 }, landing = { 25 } }, -- Watchman's Rise, Drustvar > Arom's Stand, Drustvar
 	[6690] = { takeoff = { 15, 25 }, landing = { 25 } }, -- Falconhurst, Drustvar > Arom's Stand, Drustvar
 	[6763] = { takeoff = { 15, 25 }, landing = { 25 } }, -- Whitegrove Chapel, Drustvar > Anyport, Drustvar
 	[6767] = { takeoff = { 15, 25 }, landing = { 25 } }, -- Scaletrader Post, Zuldazar > Nesingwary's Gameland, Zuldazar
+	[6768] = { takeoff = { 15, 25 }, landing = { 25 } }, -- Atal'Gral, Zuldazar > Scaletrader Post, Zuldazar
 	[6836] = { takeoff = { 20, 20, 30 }, landing = { 25, 15 } }, -- Brennadam, Stormsong Valley > The Amber Waves, Stormsong Valley
 	[6840] = { takeoff = { 15, 15, 25 }, landing = { 25, 15 } }, -- Tidecross, Stormsong Valley > Mildenhall Meadery, Stormsong Valley
 	[6842] = { takeoff = { 15, 15, 20, 30 }, landing = { 25, 15 } }, -- Tidecross, Stormsong Valley > Brennadam, Stormsong Valley
@@ -284,7 +371,13 @@ sim.PATH_RAMPS = {
 	[6883] = { takeoff = { 15, 15, 25, 35 }, landing = { 35, 25, 15 } }, -- Shatterstone Harbor, Vol'dun > Sanctuary of the Devoted, Vol'dun
 	[6942] = { takeoff = { 25, 25 }, landing = { 25 } }, -- Castaway Encampment, Zuldazar > Atal'Gral, Zuldazar
 	[6945] = { takeoff = { 25, 25 }, landing = { 25 } }, -- Seeker's Outpost, Zuldazar > Castaway Encampment, Zuldazar
+	[6882] = { takeoff = { 10, 15, 25, 35 } }, -- Sanctuary of the Devoted, Vol'dun > Shatterstone Harbor, Vol'dun
+	[6884] = { takeoff = { 10, 15, 25, 35 } }, -- Sanctuary of the Devoted, Vol'dun > Deadwood Cove, Vol'dun
+	[6974] = { landing = { 25 } }, -- Deadwood Cove, Vol'dun > Mugamba Overlook, Zuldazar
+	[6980] = { takeoff = { 15, 15, 25, 35 }, landing = { 25, 15 } }, -- Grimwatt's Crash, Nazmir > Vulture's Nest, Vol'dun
 	[7073] = { takeoff = { 25, 25 }, landing = { 25 } }, -- Fletcher's Hollow, Drustvar > Vigil Hill, Tiragarde Sound
+	[7182] = { takeoff = { 20, 20, 30 }, landing = { 25, 15 } }, -- Bridgeport, Tiragarde Sound > Tradewinds Market, Tiragarde Sound
+	[7744] = { takeoff = { 25, 35 }, landing = { 35 } }, -- Overspark Expedition Camp, Mechagon > Whitegrove Chapel, Drustvar
 	[9353] = { takeoff = { 25, 25 }, landing = { 25 } }, -- Dragonscale Camp, Zaralek Cavern > Loamm, Zaralek Cavern
 	[9354] = { takeoff = { 25, 25 } }, -- Valdrakken, Thaldraszus > Cascades Canyon, Ohn'ahran Plains
 	[9590] = { takeoff = { 20, 25, 40 }, landing = { 30 } }, -- Weaver's Lair, Azj-Kahet > Faerin's Advance, Azj-Kahet

@@ -246,7 +246,20 @@ do
   check(at(timer, "BOTTOMLEFT", frame, "TOPLEFT", 0, 4) and timer.justify == "LEFT", "above, at the left end")
   check(at(destination, "TOPRIGHT", frame, "BOTTOMRIGHT", 0, -1) and destination.justify == "RIGHT", "below, at the right end")
   timer, destination, frame = place("LEFT", "RIGHT")
-  check(at(timer, "LEFT", frame, "LEFT", 6, 0) and at(destination, "RIGHT", frame, "RIGHT", -6, 0), "on the bar, at the ends")
+  -- on the same row at opposite sides the destination also ends at the time, so a long name is cut short
+  local function endsAt(fs, point, relative, relativePoint, x)
+    local p = fs.points[2]
+    return #fs.points == 2 and p[1] == point and p[2] == relative and p[3] == relativePoint and p[4] == x and p[5] == 0
+  end
+  local first = destination.points[1]
+  check(at(timer, "LEFT", frame, "LEFT", 6, 0) and first[1] == "RIGHT" and first[2] == frame and first[4] == -6, "on the bar, at the ends")
+  check(endsAt(destination, "LEFT", timer, "RIGHT", 8), "the destination on the bar ends at the time")
+  timer, destination, frame = place("BOTTOMRIGHT", "BOTTOMLEFT")
+  check(endsAt(destination, "TOPRIGHT", timer, "TOPLEFT", -8), "the destination below the bar ends at the time")
+  timer, destination, frame = place("TOP", "TOPLEFT")
+  check(endsAt(destination, "BOTTOMRIGHT", timer, "BOTTOMLEFT", -8), "also when the time is in the middle")
+  timer, destination, frame = place("BOTTOMRIGHT", "BOTTOMLEFT", false)
+  check(#destination.points == 1, "and not when the time is not shown")
 
   timer, destination, frame = place("TOP", "TOP")
   check(at(timer, "BOTTOM", frame, "TOP", 0, 4) and at(destination, "BOTTOM", frame, "TOP", 0, 4 + 16), "both above: the timer next to the bar and the destination over it")

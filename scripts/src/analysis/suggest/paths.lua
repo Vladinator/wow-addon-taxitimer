@@ -23,6 +23,8 @@ local RAMP_MAX_POINTS = 6 -- points at one end of a path that can be taking off 
 ---@field rampLines table<number, string> The line each path was suggested speeds of taking off and landing.
 ---@field newRamps table<number, TaxiTimerLib-1.0_PathRamp|false> What each suggested line of ramps sets for the path (`false` to remove it).
 ---@field small number How many paths were a little off, and are left alone.
+---@field alone table<number, table> What a flight of only that path showed of it (a `SuggestPathFlight`), where it was close to the speeds of the taxi map.
+---@field passed table<number, FlightAnalysis> The flight that passed through a path and found it off, where it did not fly all of it.
 
 ---The stretches of a path that one flight flew, with the seconds the speeds of the taxi map give them.
 ---@alias SuggestStretches { interval: FlownStretch, step: table? }[]
@@ -42,7 +44,7 @@ return function(ctx, common)
 
 	---@return SuggestPaths
 	function paths.new()
-		return { lines = {}, notes = {}, order = {}, new = {}, rampLines = {}, newRamps = {}, support = {}, small = 0 }
+		return { lines = {}, notes = {}, order = {}, new = {}, rampLines = {}, newRamps = {}, support = {}, small = 0, alone = {}, passed = {} }
 	end
 
 	-- If two flights flew a path at the same speeds, going by the points both of them have a speed for.
@@ -504,10 +506,16 @@ return function(ctx, common)
 		local ramped = split ~= nil and (#split.takeoff > 0 or #split.landing > 0)
 		local least = ramped and ((state.support[path] or 0) >= 2 and RAMP_CONFIRMED_SECONDS or RAMP_MIN_SECONDS) or (confirmed[path] and PATH_CONFIRMED_SECONDS or PATH_MIN_SECONDS)
 		if abs(gain) < least then
+			if whole and not had and takesOff and lands then
+				state.alone[path] = { a = a, path = path, flown = flown, count = count, name = name, whole = true, inherited = false, text = text, takesOff = true, lands = true }
+			end
 			if had and whole then
 				setLine(state, path, false, format("    remove from PATH_SPEEDS:    [%d] = ... -- %s (flight %d, only %s%s)", path, name, a.index, text, common.thinNote(state.support[path] or 0)))
 			elseif not had and flown.time > 0 and abs(gain) >= 1 then
 				state.small = state.small + 1
+				if not whole then
+					state.passed[path] = state.passed[path] or a
+				end
 			end
 		elseif not (rampsMatter and split and sameRamps(m, path, split, takesOff, lands, baseline) or not rampsMatter and sameSpread(had, spread)) then
 			if whole or nearlyWhole or uniform then
@@ -515,6 +523,7 @@ return function(ctx, common)
 				local f = { a = a, path = path, flown = flown, count = count, name = name, whole = whole, inherited = inherited, had = had, text = text, takesOff = takesOff, lands = lands, split = rampsMatter and split or nil, ramp = ramp }
 				suggestSpeeds(m, state, f, confirmed, uniform, distinct)
 			elseif not state.lines[path] then
+				state.passed[path] = state.passed[path] or (not had and a or nil)
 				state.notes[path] = format("    path %d (%s) is %s%s, but flight %d only flew points %d to %d of %d. %s", path, name, text, had and " and differs from the sim file" or "", a.index, flown.first, flown.last, count,
 					(startsAtTransit or endsAtTransit) and "It starts or ends at a taxi node that flights only pass through, so only a flight across it can tell" or "Fly it on its own (not passing through its ends) to get all of it")
 			end
@@ -607,6 +616,15 @@ return function(ctx, common)
 		for _, flight in ipairs(m.tried) do
 			suggestFlight(m, state, flight, confirmed)
 		end
+		-- close when flown alone but off when passed through: its slow ends are its own, so the speeds of the flight alone are tried
+		for _, path in ipairs(util.keys(state.passed)) do
+			local f = state.alone[path] ---@type SuggestPathFlight?
+			if f and not state.lines[path] and not state.rampLines[path] then
+				f.text = format("%s, but flight %d that passed through it is further off", f.text, state.passed[path].index)
+				suggestSpeeds(m, state, f, confirmed, false, {})
+			end
+		end
+		state.alone, state.passed = {}, {}
 		lib.Sim.PATH_SPEEDS, lib.Sim.PATH_RAMPS = savedPaths, savedRamps
 		keepTheOnesThatHelp(m, state, onMap)
 	end

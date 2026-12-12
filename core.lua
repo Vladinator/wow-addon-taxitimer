@@ -1040,6 +1040,7 @@ local Visualization do
 
 		self.destination = text:CreateFontString(nil, "OVERLAY", TEXT_FONT)
 		self.destination:SetTextColor(1, 1, 1)
+		self.destination:SetWordWrap(false) -- a name that does not fit is cut short
 
 		-- where the simulation says we are when the flight is going by the clock alone, to compare with where we are going by our position
 		self.clockNotch = self:CreateNotch(f, ClockTooltip, overlay:GetFrameLevel() + 6)
@@ -1273,11 +1274,18 @@ local Visualization do
 		destination:SetTextColor(1, 1, 1)
 		local timerPoint, destinationPoint = SV:GetOption("timerPosition"), SV:GetOption("destinationPosition")
 		PlaceText(frame, timer, timerPoint, 0)
+		local row, side = SplitPoint(timerPoint)
 		if not (SV:GetOption("timer") and SV:GetOption("destination") and timerPoint == destinationPoint) then
 			PlaceText(frame, destination, destinationPoint, 0)
+			-- on the same row as the time and to one side of it, a long name ends at the time
+			local destinationRow, destinationSide = SplitPoint(destinationPoint)
+			if SV:GetOption("timer") and SV:GetOption("destination") and destinationRow == row and destinationSide ~= "" and destinationSide ~= side then
+				local edge = row == "above" and "BOTTOM" or row == "below" and "TOP" or ""
+				local toTimer = destinationSide == "LEFT" and "RIGHT" or "LEFT"
+				destination:SetPoint(edge .. toTimer --[[@as FramePoint]], timer, edge .. destinationSide --[[@as FramePoint]], destinationSide == "LEFT" and -TEXT_GAP * 2 or TEXT_GAP * 2, 0)
+			end
 			return
 		end
-		local row, side = SplitPoint(timerPoint)
 		if row ~= "inside" then
 			PlaceText(frame, destination, destinationPoint, select(2, timer:GetFont()) + 2)
 			return
