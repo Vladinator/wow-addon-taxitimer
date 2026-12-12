@@ -41,12 +41,21 @@
 return function(ctx)
 	local util = ctx.util
 	local abs, max = math.abs, math.max
+	local held = dofile(ctx.dir .. "/src/analysis/held.lua")
 
 	local common = {}
 
 	common.PATH_MIN_SECONDS = 5 -- seconds a path must differ from the speeds of its taxi map before it is suggested to have its own speeds
 	common.ODD_SECONDS = 10 -- seconds a flight can be off by before the data of its taxi map looks odd
-	common.THIN = "based on one flight" -- what a suggestion says when one flight is all there is to go by, it is not written unless asked for
+	common.THIN = held.ONE_FLIGHT -- what a suggestion says when one flight is all there is to go by, it is not written unless asked for
+	common.ONE_PATH = held.ONE_PATH
+
+	-- if a suggestion is one that is written
+	---@param line string?
+	---@return boolean
+	function common.isWritten(line)
+		return line ~= nil and not held.waits(line, "", false)
+	end
 
 	-- how a suggestion says it goes by one flight, to put at the end of what is in brackets after it
 	---@param flights number How many flights it goes by.

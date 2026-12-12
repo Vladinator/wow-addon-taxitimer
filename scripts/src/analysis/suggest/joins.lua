@@ -224,6 +224,7 @@ return function(ctx, common)
 
 		local now, nowYards = offBy(lib, join.flights)
 		local nowAway = checkpointAway(lib, join.flights, node, join.leaves)
+		local nowTrack = checkpointAway(lib, join.flights, node, {})
 		local with ---@type number?
 		if flown and not (has and format("%d, %d", has[1], has[2]) == flown) then
 			local last, first = flown:match("^(%d+), (%d+)$")
@@ -232,10 +233,15 @@ return function(ctx, common)
 			local withYards
 			with, withYards = offBy(lib, join.flights)
 			local withAway = checkpointAway(lib, join.flights, node, join.leaves)
+			local withTrack = checkpointAway(lib, join.flights, node, {})
 			restore()
 			-- the flights have to get closer both in how long they take and in how far they fly, or it makes up for something else that is off
 			local closer = now - with >= JOIN_MIN_SECONDS * count and nowYards - withYards >= JOIN_MIN_YARDS * count
 			-- or the taxi node is reached where the flights were not and now is where they were, with the time not worse
+			-- where the route divides before the taxi node it is the track of the flights that says so, a stop is what puts the taxi node where it divides
+			if not (nowAway >= CHECKPOINT_MIN_YARDS * count and withAway < CHECKPOINT_MIN_YARDS * count) then
+				nowAway, withAway = nowTrack, withTrack
+			end
 			local reached = not closer and nowAway >= CHECKPOINT_MIN_YARDS * count and withAway < CHECKPOINT_MIN_YARDS * count and withAway <= nowAway / 2 and with - now <= CHECKPOINT_MAX_SECONDS * count
 			-- a taxi node that is flown into and back out whole only needs to be left out of the rule that skips where the paths run alongside each other
 			local excepts = false
@@ -261,9 +267,10 @@ return function(ctx, common)
 			local restore = override(lib.Sim, "NODE_JOINS", node, withJoin(lib.Sim.NODE_JOINS, node, from, to, nil))
 			local without = offBy(lib, join.flights)
 			local withoutAway = checkpointAway(lib, join.flights, node, join.leaves)
+			local withoutTrack = checkpointAway(lib, join.flights, node, {})
 			restore()
 			-- it is also needed where the taxi node would be reached somewhere the flights were not
-			if without - now < JOIN_MIN_SECONDS * count and withoutAway - nowAway < CHECKPOINT_MIN_YARDS * count then
+			if without - now < JOIN_MIN_SECONDS * count and withoutAway - nowAway < CHECKPOINT_MIN_YARDS * count and withoutTrack - nowTrack < CHECKPOINT_MIN_YARDS * count then
 				kept[#kept + 1] = override(lib.Sim, "NODE_JOINS", node, withJoin(lib.Sim.NODE_JOINS, node, from, to, nil))
 				lines[#lines + 1] = format("    remove from NODE_JOINS:    [%d] = { [%d] = { [%d] = ... } } -- %s (the %d flight%s past it are as close without it%s)", node, from, to, name, count, plural, common.thinNote(count))
 			end
@@ -293,6 +300,34 @@ return function(ctx, common)
 				return checkpoints[k].time - checkpoints[k].offset, at and (at - a.start), yards, checkpoints[k].time - checkpoints[k - 1].time
 			end
 		end
+	end
+
+	-- how far the flights were in time from the point the bar shows a taxi node at, for the ones that were near it, and how many of them that is
+	---@param lib TaxiTimerLib-1.0
+	---@param flights FlightAnalysis[]
+	---@param node number
+	---@return number seconds
+	---@return number reached
+	local function stopOff(lib, flights, node)
+		local seconds, reached = 0, 0
+		for _, a in ipairs(flights) do
+			local simulated, flown, yards = checkpointTimes(lib, a, node)
+			if simulated and flown and yards and yards <= a.far then
+				seconds, reached = seconds + abs(flown - simulated), reached + 1
+			end
+		end
+		return seconds, reached
+	end
+
+	-- if the flights are closer to where the bar shows a taxi node with a stop than without it, which is what a stop is added for and what it is kept for
+	---@param flights number
+	---@param withSeconds number
+	---@param withReached number
+	---@param withoutSeconds number
+	---@param withoutReached number
+	---@return boolean
+	local function stopHelps(flights, withSeconds, withReached, withoutSeconds, withoutReached)
+		return withReached > withoutReached or withoutSeconds - withSeconds >= STOP_MIN_SECONDS * flights
 	end
 
 	---A taxi node that is flown past where the bar should show it somewhere else than it does.
@@ -363,6 +398,7 @@ return function(ctx, common)
 			end
 			closerNow = closerNow + (simulated and flown and math.abs(flown - simulated) or 0)
 		end
+		local nearNow, reachedNow = stopOff(lib, flights, node)
 		local restore = override(lib.Sim, "NODE_STOPS", node, withJoin(lib.Sim.NODE_STOPS, node, from, to, point))
 		local tooClose = false
 		for i, a in ipairs(flights) do
@@ -372,11 +408,13 @@ return function(ctx, common)
 			-- a taxi node cannot be where the one before it is, or before it
 			tooClose = tooClose or (gap ~= nil and gap < STOP_MIN_GAP_SECONDS)
 		end
+		local nearWith, reachedWith = stopOff(lib, flights, node)
 		restore()
 		if tooClose then
 			return
 		end
-		if math.abs(moved / count) >= STOP_MIN_SECONDS and closerWith < closerNow then
+		-- and it has to be a stop that is kept, or it is taken out again the next time
+		if math.abs(moved / count) >= STOP_MIN_SECONDS and closerWith < closerNow and stopHelps(#flights, nearWith, reachedWith, nearNow, reachedNow) then
 			local a = flights[1]
 			return {
 				node = node,
@@ -413,21 +451,11 @@ return function(ctx, common)
 		if #flights == 0 then
 			return
 		end
-		local function off()
-			local seconds, reached = 0, 0
-			for _, a in ipairs(flights) do
-				local simulated, flown, yards = checkpointTimes(lib, a, node)
-				if simulated and flown and yards and yards <= a.far then
-					seconds, reached = seconds + math.abs(flown - simulated), reached + 1
-				end
-			end
-			return seconds, reached
-		end
-		local withSeconds, withReached = off()
+		local withSeconds, withReached = stopOff(lib, flights, node)
 		local restore = override(lib.Sim, "NODE_STOPS", node, withJoin(lib.Sim.NODE_STOPS, node, from, to, nil))
-		local withoutSeconds, withoutReached = off()
+		local withoutSeconds, withoutReached = stopOff(lib, flights, node)
 		restore()
-		if withoutReached >= withReached and withoutSeconds - withSeconds < STOP_MIN_SECONDS * #flights then
+		if not stopHelps(#flights, withSeconds, withReached, withoutSeconds, withoutReached) then
 			kept[#kept + 1] = override(lib.Sim, "NODE_STOPS", node, withJoin(lib.Sim.NODE_STOPS, node, from, to, nil))
 			local a = flights[1]
 			lines[#lines + 1] = format("    remove from NODE_STOPS:    [%d] = { [%d] = { [%d] = ... } } -- %s, flying from %s to %s (the %d flight%s past it are as close to it without it)", node, from, to, a.data.nodeName(node), a.data.nodeName(from), a.data.nodeName(to), #flights, #flights == 1 and "" or "s")

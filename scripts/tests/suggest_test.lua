@@ -1,5 +1,4 @@
--- Runs the analysis on two recorded flights with a sim file that lacks the speeds of the path they share, to see that it suggests them:
--- a path that is close when flown alone but off when passed through gets the speeds of the flight alone.
+-- Runs the analysis on a few recorded flights with a sim file that lacks what they show, to see that it suggests it.
 local ROOT = (TAXITIMER_ROOT or ".") .. "/"
 
 local failures = 0
@@ -21,44 +20,92 @@ local function write(path, text)
 end
 
 -- what the analysis prints for the flights of an archive, with a sim file
-local function analyze(archive, sim)
-  local command = string.format('""%s" "%sscripts/analyze.lua" "--archive=%s" "--sim=%s" 2>&1"', arg[-1], ROOT, archive, sim)
+local function analyze(archive, sim, option)
+  local command = string.format('""%s" "%sscripts/analyze.lua" "--archive=%s" "--sim=%s" %s 2>&1"', arg[-1], ROOT, archive, sim, option or "")
   local pipe = assert(io.popen(command))
   local out = pipe:read("*a")
   pipe:close()
   return out
 end
 
-local FLIGHTS = ROOT .. "scripts/tests/data/passthrough_flights.lua"
-local SUGGESTED = "add to PATH_SPEEDS:    [6644] = { [1] = 15, [3] = 25, [4] = 40, [11] = 20 }"
-
--- the sim file of the game without the speeds of the two paths of the flights
-local sim = os.tmpname()
-write(sim, (read(ROOT .. "libs/TaxiTimerLib/sim_mainline.lua"):gsub("\t%[6644%] = [^\n]*\n", ""):gsub("\t%[6650%] = [^\n]*\n", "")))
-
--- the flight alone and the flight that passed through
-do
-  local out = analyze(FLIGHTS, sim)
-  check(out:find("2 flights in", 1, true) ~= nil, "both flights are analyzed")
-  check(out:find(SUGGESTED, 1, true) ~= nil, "the speeds of the flight alone are suggested for the path")
-  check(out:find("that passed through it is further off", 1, true) ~= nil, "and it says the flight that passed through is why")
+-- the sim file of the game without the lines that match one of the patterns
+local function simWithout(patterns)
+  local text = read(ROOT .. "libs/TaxiTimerLib/sim_mainline.lua"):gsub("\r\n", "\n")
+  for _, pattern in ipairs(patterns) do
+    text = text:gsub(pattern, "")
+  end
+  local path = os.tmpname()
+  write(path, text)
+  return path
 end
 
--- the flight alone is close to the speeds of the taxi map, so nothing is suggested from it
+-- an archive without some of its flights (by where they are in it), the flights begin at a line of two tabs and a bracket
+local function archiveWithout(archive, leaveOut)
+  local text = read(archive)
+  local starts = {}
+  local at = text:find("\n\t\t{", 1, true)
+  while at do
+    starts[#starts + 1] = at
+    at = text:find("\n\t\t{", at + 1, true)
+  end
+  local ends = text:find("\n\t},", starts[#starts], true)
+  local out = { text:sub(1, starts[1] - 1) }
+  for i, from in ipairs(starts) do
+    if not leaveOut[i] then
+      out[#out + 1] = text:sub(from, (starts[i + 1] or ends) - 1)
+    end
+  end
+  out[#out + 1] = text:sub(ends)
+  local path = os.tmpname()
+  write(path, table.concat(out))
+  return path
+end
+
+-- a path that is close when flown alone but off when passed through gets the speeds of the flight alone
 do
-  local text = read(FLIGHTS)
-  -- the flights begin at a line of two tabs and a bracket, the first one is taken out
-  local first = assert(text:find("\n\t\t{", 1, true))
-  local second = assert(text:find("\n\t\t{", first + 1, true))
-  local alone = os.tmpname()
-  write(alone, text:sub(1, first - 1) .. text:sub(second))
-  local out = analyze(alone, sim)
+  local flights = ROOT .. "scripts/tests/data/passthrough_flights.lua"
+  local sim = simWithout({ "\t%[6644%] = [^\n]*\n", "\t%[6650%] = [^\n]*\n" })
+  local out = analyze(flights, sim)
+  check(out:find("2 flights in", 1, true) ~= nil, "both flights are analyzed")
+  check(out:find("add to PATH_SPEEDS:    [6644] = { [1] = 15, [3] = 25, [4] = 40, [11] = 20 }", 1, true) ~= nil, "the speeds of the flight alone are suggested for the path")
+  check(out:find("that passed through it is further off", 1, true) ~= nil, "and it says the flight that passed through is why")
+
+  -- the flight alone is close to the speeds of the taxi map, so nothing is suggested from it
+  local alone = archiveWithout(flights, { true })
+  out = analyze(alone, sim)
   check(out:find("1 flights? in") ~= nil, "the flight alone is analyzed")
   check(out:find("PATH_SPEEDS:    [6644]", 1, true) == nil, "nothing is suggested for the path without a flight that passed through")
   os.remove(alone)
+  os.remove(sim)
 end
 
-os.remove(sim)
+-- one path from a taxi node that is flown slower is the path, not the mount of the taxi node, where the other paths from it are not
+do
+  local flights = ROOT .. "scripts/tests/data/node_or_path_flights.lua"
+  local sim = simWithout({ "\t%[5360%] = [^\n]*\n" })
+  local out = analyze(flights, sim)
+  check(out:find("NODE_SPEEDS:    [1673]", 1, true) == nil, "no speed is suggested for a taxi node with paths that are not flown at it")
+  check(out:find("add to PATH_SPEEDS:    [5360] = { [1] = 15, [2] = 30, [9] = 45, [10] = 50 }", 1, true) ~= nil, "the path gets the speeds")
+  check(out:find("add to PATH_RAMPS:    [5360] = { landing = { 40, 30, 20, 15, 15 } }", 1, true) ~= nil, "and its landing")
+  os.remove(sim)
+end
+
+-- a path that is flown slower on a flight that cuts corners the simulation does not: one makes up for the other, so the speeds are written with the corners
+do
+  local flights = ROOT .. "scripts/tests/data/hidden_corner_flights.lua"
+  local sim = simWithout({ "\t%[5867%] = [^\n]*\n", "\t%[1856%] = { %-%-[^\n]*\n[^\n]*\n\t},\n", "\t\t%[1856%] = { %[1880%][^\n]*\n" })
+  local out = analyze(flights, sim, "--apply")
+  check(out:find("add to PATH_SPEEDS:    [5867] = ", 1, true) ~= nil, "the speeds of the path are suggested")
+  check(out:find("written with the others: add to NODE_JOINS:    [1856] = { [1942] = { [1858] = { 10, 4 } } }", 1, true) ~= nil, "and the corner of the long flight is written with them")
+  check(out:find("would be further off without it", 1, true) ~= nil, "as the long flight is further off without it")
+  -- one path from the taxi node is all there is, so it can be its mount too: that is said and not written
+  check(out:find("add to NODE_SPEEDS:    [1880] = 35", 1, true) ~= nil and out:find("only one path from this taxi node was flown", 1, true) ~= nil, "a speed of a taxi node that one path is all there is for says so")
+  check(read(sim):find("\t[1880] = 35", 1, true) == nil, "and is not written")
+  -- what was written is not taken out again
+  out = analyze(flights, sim)
+  check(out:find("the sim file already matches what was flown", 1, true) ~= nil or out:find("remove from", 1, true) == nil, "nothing that was written is taken out the next time")
+  os.remove(sim)
+end
 
 print(failures == 0 and "all good" or (failures .. " checks failed"))
 return failures

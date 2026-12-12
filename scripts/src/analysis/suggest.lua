@@ -27,6 +27,7 @@ return function(ctx)
 	local paths = dofile(folder .. "paths.lua")(ctx, common)
 	local joins = dofile(folder .. "joins.lua")(ctx, common)
 	local prune = dofile(folder .. "prune.lua")(ctx, common)
+	local settle = dofile(folder .. "settle.lua")(ctx, common)
 	local findTransit = dofile(ctx.dir .. "/src/analysis/transit.lua")
 	local override = common.override
 
@@ -120,7 +121,7 @@ return function(ctx)
 		end
 	end
 
-	-- what to change for one taxi map. The changes are in the tables of the simulation while the next ones are looked at, as one can make room for another.
+	-- what to change for one taxi map. The changes stay in the tables of the simulation while the next ones are looked at, as one can make room for another, until `m.restores` puts them back.
 	---@param m SuggestMap
 	---@param default number
 	---@param pathState SuggestPaths
@@ -133,15 +134,6 @@ return function(ctx)
 		spacing.suggest(m)
 		suggestNodeSpeeds(m)
 		paths.suggest(m, pathState)
-		for i = #m.restores, 1, -1 do
-			m.restores[i]()
-		end
-		-- with the sim file as it is, to see if the data of the taxi map looks odd
-		local odd = 0
-		for _, seconds in ipairs(common.flightErrors(m.lib, m.map, m.tried)) do
-			odd = odd + (seconds >= common.ODD_SECONDS and 1 or 0)
-		end
-		m.odd = odd
 	end
 
 	-- the entries for single paths that the flights do not need, in place of the other suggestions
@@ -202,6 +194,7 @@ return function(ctx)
 		local transit = findTransit(analyses)
 		local changes = 0
 		local odd = {} ---@type string[]
+		local tried = {} ---@type SuggestMap[]
 		local pathState = paths.new()
 		---@type SuggestSim
 		local sim = {
@@ -218,9 +211,7 @@ return function(ctx)
 			---@type SuggestMap
 			local m = { lib = lib, sim = sim, scale = scale, transit = transit, map = map, flights = info.flights, cruise = findCruise(info.time, default), tried = {}, out = {}, restores = {}, odd = 0, average = 0, worst = 0 }
 			suggestMap(m, default, pathState)
-			if m.odd > 0 then
-				odd[#odd + 1] = format("taxi map %d has %d flight%s %d sec or more off", map, m.odd, m.odd == 1 and "" or "s", common.ODD_SECONDS)
-			end
+			tried[#tried + 1] = m
 			if #m.out > 0 then
 				changes = changes + 1
 				printf("\n  taxi map %d (%d flights, mostly flown at %d)\n", map, #m.flights, m.cruise)
@@ -237,8 +228,23 @@ return function(ctx)
 			joins.printRetraceCandidates(lib, analyses)
 		end
 
-		-- where the flights went past a taxi node another way than the simulation flies it
+		-- where the flights went past a taxi node another way than the simulation flies it, with what is suggested for the taxi maps in place: a speed that is right shows the corners it made up for
 		local joinLines = joins.suggest(lib, analyses, listJoins)
+		for i = #tried, 1, -1 do
+			local m = tried[i]
+			for k = #m.restores, 1, -1 do
+				m.restores[k]()
+			end
+		end
+		-- with the sim file as it is, to see if the data of a taxi map looks odd
+		for _, m in ipairs(tried) do
+			for _, seconds in ipairs(common.flightErrors(lib, m.map, m.tried)) do
+				m.odd = m.odd + (seconds >= common.ODD_SECONDS and 1 or 0)
+			end
+			if m.odd > 0 then
+				odd[#odd + 1] = format("taxi map %d has %d flight%s %d sec or more off", m.map, m.odd, m.odd == 1 and "" or "s", common.ODD_SECONDS)
+			end
+		end
 		if #joinLines > 0 then
 			changes = changes + 1
 			print("\n  flying past taxi nodes")
@@ -251,6 +257,7 @@ return function(ctx)
 		if paths.print(pathState, suggestions) then
 			changes = changes + 1
 		end
+		settle(lib, analyses, suggestions)
 		if changes == 0 then
 			print("\n  the sim file already matches what was flown")
 		end

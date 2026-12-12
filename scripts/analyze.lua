@@ -40,7 +40,7 @@ Options:
 	--route=IDS     what the simulation says about a route (the ids of its taxi nodes in the order they are flown, like 2,6,8): how long it takes, where each taxi node is on the bar and when the flight lands at it after a stop, without needing a flight of it
 	--compare=N,M   how far apart flights N and M were at the same seconds after take off, and when they left each other, to see where two flights that begin the same way go different ways
 	--joins         list every taxi node that was flown past with the points that were flown there, to see where the simulation flies past a node another way than the game
-	--thin          with --apply, also write the suggestions that go by one flight (they say so, and are held back as they are only as good as that flight)
+	--thin          with --apply, also write the suggestions that go by one flight (they say so, and are held back as they are only as good as that flight, unless a flight would end up further off without one)
 	--prune[=MAP]   look at the entries of the sim file for single paths (PATH_SPEEDS and PATH_RAMPS) and suggest taking out the ones the flights do not need, for one taxi map or all of them (in place of the other suggestions, run the analysis again after)
 	--check         check the simulation against the baseline (`data/baseline.lua`, the seconds it was off by for every flight when it was accepted as good) in place of the analysis: it fails (exit code 1) if a flight is more than the tolerance worse or more flights are off by the worst seconds, and says which, so a change that makes timers worse is found before it is accepted
 	--update-baseline make what the simulation does now the baseline (after a change that was looked into and is good)

@@ -19,11 +19,7 @@ return function(ctx)
 	local shim, util = ctx.shim, ctx.util
 	local format = string.format
 
-	-- the suggestions that need more flights before they are written, by what the line after them or their comment says
-	local UNSURE = { "not sure about point", "not sure about this one" }
-
-	-- the ones that go by one flight, which are only written when asked for
-	local THIN = { "based on one flight", "only one flight starts at this taxi node" }
+	local heldBack = dofile(ctx.dir .. "/src/analysis/held.lua")
 
 	-- how a suggestion begins: the action and the word that comes after it
 	local ACTIONS = { { "add", "to" }, { "change", "in" }, { "remove", "from" } }
@@ -75,22 +71,12 @@ return function(ctx)
 				end
 			end
 			if action then
-				local unsure = false
 				-- the line after it can say it is not sure, unless it is the next suggestion (what that one says is about that one)
 				local after = suggestions[i + 1] or ""
 				if startsSuggestion(after) then
 					after = ""
 				end
-				for _, words in ipairs(UNSURE) do
-					if text:find(words, 1, true) or after:find(words, 1, true) then
-						unsure = true
-					end
-				end
-				for _, words in ipairs(THIN) do
-					if not includeThin and (text:find(words, 1, true) or after:find(words, 1, true)) then
-						unsure = true
-					end
-				end
+				local unsure = heldBack.waits(text, after, includeThin)
 				local entry, comment = splitComment(rest)
 				local key = tonumber(entry:match("^%[(%d+)%]"))
 				if unsure or not key then

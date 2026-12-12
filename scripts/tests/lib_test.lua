@@ -75,5 +75,21 @@ do
   check(math.abs(lib.GetFlightDistanceLeft(dive, 160) - 50) < 0.01, "and the stretch after it goes on from there")
 end
 
+-- taking off and landing on a path with its own speeds for it comes before the speeds the path sets
+do
+  local sim = lib.Sim
+  local path = checkpointsOf({ 2, 12 }).points[1].pathId
+  local keepSpeeds, keepRamps = sim.PATH_SPEEDS[path], sim.PATH_RAMPS[path]
+  sim.PATH_SPEEDS[path] = { [1] = 30 }
+  local plain = checkpointsOf({ 2, 12 }).duration
+  sim.PATH_RAMPS[path] = { landing = { 10 } }
+  local landing = checkpointsOf({ 2, 12 }).duration
+  sim.PATH_RAMPS[path] = { takeoff = { 10 }, landing = { 10 } }
+  local both = checkpointsOf({ 2, 12 }).duration
+  check(landing > plain + 0.5, "landing on a path is at its speeds of landing where the path sets a speed too")
+  check(both > landing + 0.5, "and taking off on it at its speeds of taking off")
+  sim.PATH_SPEEDS[path], sim.PATH_RAMPS[path] = keepSpeeds, keepRamps
+end
+
 print(failures == 0 and "all good" or (failures .. " checks failed"))
 return failures

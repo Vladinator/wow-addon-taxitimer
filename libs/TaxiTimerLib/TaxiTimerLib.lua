@@ -960,7 +960,12 @@ local function GetPointSpeeds(points, areaID)
 	local landingOfPath = lastRamp ~= nil and lastRamp.landing ~= nil
 
 	for i = 1, numPoints do
-		local speed = GetPathSpeed(points[i])
+		local takeoff = takeoffs and (not takeoffOfPath or points[i].pathId == firstPath) and takeoffs[i] or nil
+		local landing = landings and (not landingOfPath or points[i].pathId == lastPath) and landings[#landings - (numPoints - 1 - i)] or nil
+		local ramped = i < numPoints and (landing or takeoff) or nil
+		-- taking off and landing on a path with its own speeds for it comes before the speeds the path sets, which are for where it is passed too
+		local ofPath = ramped and ((landing and landingOfPath) or (not landing and takeoffOfPath))
+		local speed = ofPath and ramped * TAXI_SPEED_SCALE or GetPathSpeed(points[i])
 
 		-- a speed that was set carries on into the next path, the game does not change it as a path begins
 		local previous = points[i - 1]
@@ -969,13 +974,8 @@ local function GetPointSpeeds(points, areaID)
 			speed = speeds[i - 1] or nil
 		end
 
-		if not speed and (takeoffs or landings) then
-			local takeoff = takeoffs and (not takeoffOfPath or points[i].pathId == firstPath) and takeoffs[i] or nil
-			local landing = landings and (not landingOfPath or points[i].pathId == lastPath) and landings[#landings - (numPoints - 1 - i)] or nil
-
-			if i < numPoints and (landing or takeoff) then
-				speed = (landing or takeoff) * TAXI_SPEED_SCALE
-			end
+		if not speed and ramped then
+			speed = ramped * TAXI_SPEED_SCALE
 		end
 
 		if speed then

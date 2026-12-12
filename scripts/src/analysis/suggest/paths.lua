@@ -12,6 +12,7 @@ local TRANSIT_SKIP_POINTS = 3 -- points next to a taxi node that flights only pa
 local PATH_CHECKPOINTS_WORSE = 2 -- seconds the taxi nodes along the way can get further from where the flights were, in all, for the speeds of a path to be suggested
 local SINGLE_HOP_WORSE = 0.5 -- seconds a flight of only that path can get worse for the speeds of the path to be suggested, as such a flight is the clearest there is of how the path is flown
 local RAMP_MAX_POINTS = 6 -- points at one end of a path that can be taking off or landing, a longer stretch that is flown slower is a slow part of the path
+local ELSEWHERE_SECONDS = 3 -- seconds a flight is off by on the rest of its route for where it was at the taxi nodes along the way to say nothing of a path
 
 ---What the suggestions for paths came to, over all of the taxi maps of a game.
 ---@class SuggestPaths
@@ -37,7 +38,7 @@ return function(ctx, common)
 	local printf = util.printf
 	local format, concat = string.format, table.concat
 	local abs, max, min = math.abs, math.max, math.min
-	local override, secondsOff, spreadSpeeds, sameSpread = common.override, common.secondsOff, common.spreadSpeeds, common.sameSpread
+	local override, spreadSpeeds, sameSpread = common.override, common.spreadSpeeds, common.sameSpread
 	local PATH_MIN_SECONDS = common.PATH_MIN_SECONDS
 
 	local paths = {}
@@ -523,6 +524,15 @@ return function(ctx, common)
 				local f = { a = a, path = path, flown = flown, count = count, name = name, whole = whole, inherited = inherited, had = had, text = text, takesOff = takesOff, lands = lands, split = rampsMatter and split or nil, ramp = ramp }
 				suggestSpeeds(m, state, f, confirmed, uniform, distinct)
 			elseif not state.lines[path] then
+				-- taking off and landing is seen whole by a flight that began or ended on the path, also when it did not fly the rest of it
+				local ends = (takesOff or lands) and splitRamps(spread, flown.first, flown.last, count, baseline, takesOff, lands) or nil
+				if ends and (#ends.takeoff > 0 or #ends.landing > 0) then
+					---@type SuggestPathFlight
+					local f = { a = a, path = path, flown = flown, count = count, name = name, whole = false, inherited = inherited, text = text, takesOff = takesOff, lands = lands, ramp = ramp }
+					suggestRamps(state, f, ends, format("%s, points %d to %d of %d were flown", text, flown.first, flown.last, count))
+					-- what it is off by is the taking off or landing that was seen, so there is no flight to ask for
+					return
+				end
 				state.passed[path] = state.passed[path] or (not had and a or nil)
 				state.notes[path] = format("    path %d (%s) is %s%s, but flight %d only flew points %d to %d of %d. %s", path, name, text, had and " and differs from the sim file" or "", a.index, flown.first, flown.last, count,
 					(startsAtTransit or endsAtTransit) and "It starts or ends at a taxi node that flights only pass through, so only a flight across it can tell" or "Fly it on its own (not passing through its ends) to get all of it")
@@ -552,6 +562,40 @@ return function(ctx, common)
 		end
 	end
 
+	-- the seconds a flight is off by on what it was seen to fly of a path, and on the rest of its route, with the tables the simulation has now (longer than the simulation gives is positive)
+	---@param m SuggestMap
+	---@param flight SuggestFlight
+	---@param path number
+	---@return number? onPath Nothing if the flight did not fly the path.
+	---@return number? elsewhere
+	local function offOnPath(m, flight, path)
+		local info = m.lib.GetFlightInfoFromGeometry(flight.geometry, m.map, flight.analysis.record.speedModifier)
+		local stretches = info and stretchesByPath(flight.intervals, info)[path]
+		if not info or not stretches then
+			return
+		end
+		local observed, predicted = totals(stretches, m.scale)
+		return observed - predicted, flight.seconds - info.duration - (observed - predicted)
+	end
+
+	-- how far off the flights are for judging a path: what a flight is off by on the path and on the rest of its route are counted each on their own, so one does not make up for the other
+	---@param m SuggestMap
+	---@param path number
+	---@return number seconds
+	---@return number[] flights The seconds of each flight.
+	local function offForPath(m, path)
+		local flights = common.flightErrors(m.lib, m.map, m.tried)
+		local seconds = 0
+		for i, flight in ipairs(m.tried) do
+			local onPath, rest = offOnPath(m, flight, path)
+			if onPath and rest then
+				flights[i] = abs(onPath) + abs(rest)
+			end
+			seconds = seconds + flights[i]
+		end
+		return seconds, flights
+	end
+
 	-- a path is flown by more than the flight it was seen on, so what a line sets must make all of the flights on the path closer to how long they took, or the flights disagree
 	---@param m SuggestMap
 	---@param state SuggestPaths
@@ -562,10 +606,17 @@ return function(ctx, common)
 			local new, newRamp = state.new[path], state.newRamps[path]
 			-- only the flights of this taxi map say if a path they flew is better with it, the lines of the paths of other taxi maps are for those to judge
 			if (new ~= nil or newRamp ~= nil) and (state.lines[path] or state.rampLines[path]) and onMap[path] then
-				local before = secondsOff(lib, m.map, m.tried)
-				local beforeFlights = common.flightErrors(lib, m.map, m.tried)
+				-- a flight that is off on the rest of its route is not where the simulation has it at the taxi nodes whatever the path is given
+				local clear = {} ---@type SuggestFlight[]
+				for _, flight in ipairs(m.tried) do
+					local _, rest = offOnPath(m, flight, path)
+					if not rest or abs(rest) < ELSEWHERE_SECONDS then
+						clear[#clear + 1] = flight
+					end
+				end
+				local before, beforeFlights = offForPath(m, path)
 				-- the taxi nodes along the way are shown where the speeds put them, so a change that makes the total right must not move them away from where the flights were
-				local beforeCheckpoints, beforeReached = common.checkpointsOff(lib, m.map, m.tried)
+				local beforeCheckpoints, beforeReached = common.checkpointsOff(lib, m.map, clear)
 				local restores = {} ---@type (fun())[]
 				if new ~= nil then
 					restores[#restores + 1] = override(lib.Sim, "PATH_SPEEDS", path, new or nil)
@@ -573,9 +624,8 @@ return function(ctx, common)
 				if newRamp ~= nil then
 					restores[#restores + 1] = override(lib.Sim, "PATH_RAMPS", path, newRamp or nil)
 				end
-				local after = secondsOff(lib, m.map, m.tried)
-				local afterFlights = common.flightErrors(lib, m.map, m.tried)
-				local afterCheckpoints, afterReached = common.checkpointsOff(lib, m.map, m.tried)
+				local after, afterFlights = offForPath(m, path)
+				local afterCheckpoints, afterReached = common.checkpointsOff(lib, m.map, clear)
 				for i = #restores, 1, -1 do
 					restores[i]()
 				end
@@ -599,6 +649,13 @@ return function(ctx, common)
 						state.notes[path] = format("    path %d (%s) would not make the flights on it any closer (%.1f sec off now, %.1f sec off with it), so the flights on it disagree or it needs other speeds, and it is left alone", path, (m.tried[1] and m.tried[1].analysis.data.pathName(path)) or "?", before, after)
 					end
 					state.lines[path], state.rampLines[path] = nil, nil
+				end
+				-- what is written stays while the rest is looked at, as what it shows of the flights is what the next ones go by
+				if new ~= nil and common.isWritten(state.lines[path]) then
+					m.restores[#m.restores + 1] = override(lib.Sim, "PATH_SPEEDS", path, new or nil)
+				end
+				if newRamp ~= nil and common.isWritten(state.rampLines[path]) then
+					m.restores[#m.restores + 1] = override(lib.Sim, "PATH_RAMPS", path, newRamp or nil)
 				end
 			end
 		end

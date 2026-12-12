@@ -1,4 +1,5 @@
 -- The taxi nodes whose mount flies at another speed than the others of the taxi map, as `NODE_SPEEDS`. The whole flight is flown on the mount of the node it starts at.
+-- One path that is flown slower looks the same from its flights, so it takes two paths from the node that agree to tell it is the node.
 
 ---@param ctx AnalysisContext
 ---@param common table
@@ -50,6 +51,37 @@ return function(ctx, common)
 		return dominant
 	end
 
+	-- how many paths from the node were flown, and if the flights of every one of them are closer to how long they took with the speed
+	---@param lib TaxiTimerLib-1.0
+	---@param map number
+	---@param flights SuggestFlight[]
+	---@param node number
+	---@param speed number
+	---@return number paths
+	---@return boolean agree
+	local function pathsCloser(lib, map, flights, node, speed)
+		local byNext, order = {}, {} ---@type table<number, SuggestFlight[]>, number[]
+		for _, flight in ipairs(flights) do
+			local to = flight.analysis.record.route[2]
+			if not byNext[to] then
+				byNext[to] = {}
+				order[#order + 1] = to
+			end
+			table.insert(byNext[to], flight)
+		end
+		local without = {} ---@type number[]
+		for i, to in ipairs(order) do
+			without[i] = secondsOff(lib, map, byNext[to])
+		end
+		local agree = true
+		local restore = override(lib.Sim, "NODE_SPEEDS", node, speed)
+		for i, to in ipairs(order) do
+			agree = agree and secondsOff(lib, map, byNext[to]) < without[i]
+		end
+		restore()
+		return #order, agree
+	end
+
 	---@param m SuggestMap
 	return function(m)
 		local lib, map, out = m.lib, m.map, m.out
@@ -59,7 +91,12 @@ return function(ctx, common)
 			local dominant = dominantSpeed(nodeFlights, m.scale)
 			local had = m.sim.nodes[node]
 			local wanted = dominant ~= m.cruise and dominant or nil -- a node that flies like the rest of the taxi map needs none
-			if dominant and wanted ~= had then
+			local paths, agree = 0, true
+			if wanted then
+				paths, agree = pathsCloser(lib, map, nodeFlights, node, wanted)
+			end
+			-- where a path from it is not closer with the speed it is the other paths that are slow, which is for their own speeds to say
+			if dominant and wanted ~= had and agree then
 				-- how much closer the flights from the node get to how long they took
 				local before = secondsOff(lib, map, nodeFlights)
 				local restore = override(lib.Sim, "NODE_SPEEDS", node, wanted)
@@ -70,14 +107,14 @@ return function(ctx, common)
 					local count = #nodeFlights
 					if wanted then
 						out[#out + 1] = format("    %s NODE_SPEEDS:    [%d] = %d, -- %s (%d flight%s from it end up %.0f sec closer with it)", had and "change in" or "add to", node, wanted, name, count, count == 1 and "" or "s", before - after)
-						if count < 2 then
-							out[#out + 1] = "    only one flight starts at this taxi node, fly another one from it on a different path to see that it is the node and not the path"
+						if paths < 2 then
+							out[#out + 1] = "    " .. common.ONE_PATH .. ", fly another one from it to see that it is the node and not the path"
 						end
 					else
 						out[#out + 1] = format("    remove from NODE_SPEEDS:    [%d] = ... -- %s (the %d flight%s from it fly like the rest of the taxi map)", node, name, count, count == 1 and "" or "s")
 					end
-					-- a speed seen on one flight is not written, so the paths of that flight are looked at without it (otherwise it would hide what its paths need)
-					if count >= 2 or not wanted then
+					-- a speed seen on one path is not written, so that path is looked at without it (otherwise it would hide what the path needs)
+					if paths >= 2 or not wanted then
 						m.restores[#m.restores + 1] = override(lib.Sim, "NODE_SPEEDS", node, wanted)
 					end
 				end
