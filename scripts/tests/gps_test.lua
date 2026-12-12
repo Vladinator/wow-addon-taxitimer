@@ -31,6 +31,10 @@ local function rig()
     GetUnitSpeed = function() return 0 end,
     PlaySound = function() end, FlashClientIcon = function() end,
     hooksecurefunc = function() end,
+    CreateFrame = function()
+      return { SetScript = function(_, _, fn) r.onEvent = fn end }
+    end,
+    RegisterFrameEvent = function() end,
     C_Timer = { NewTicker = function(_, fn)
       local t = { fn = fn }
       function t:Cancel() self.cancelled = true end
@@ -41,10 +45,10 @@ local function rig()
       GetOption = function(_, key) if key == "record" then return r.record end return r.debug end,
       AddGossipFlight = function(_, entry, max) r.entries[#r.entries + 1] = entry r.max = max end,
     },
-    TTL = { Speed = function() return 30 end, GetFlightTimeLeft = function(_, d) return d / 30 end },
-    Visualization = { Start = function(_, info) r.log[#r.log + 1] = "V.Start " .. tostring(info and info.id) end, Takeoff = function() end, SetProgress = function() end, RequestStop = function() end },
-    Recorder = { Start = function(_, _, info) r.log[#r.log + 1] = "R.Start " .. tostring(info and info.id) end, Tick = function() end, Idle = function() end, Stop = function() r.log[#r.log + 1] = "R.Stop" end, RequestStop = function() end },
-    Timer = { Start = function() end, Stop = function() end, Get = function() return 0 end },
+    TTL = { Speed = function() return 30 end, GetFlightTimeLeft = function(_, d) return d / 30 end, GetFlightDistanceLeft = function(info, flown) return info.distance - flown end },
+    Visualization = { Start = function(_, info) r.log[#r.log + 1] = "V.Start " .. tostring(info and info.id) end, Takeoff = function() end, SetProgress = function() end, RequestStop = function() end, Shift = function(_, since, seconds) r.shifted = { since, seconds } end },
+    Recorder = { Start = function(_, _, info) r.log[#r.log + 1] = "R.Start " .. tostring(info and info.id) end, Tick = function() end, Idle = function() end, Stop = function() r.log[#r.log + 1] = "R.Stop" end, RequestStop = function() end, Loading = function(_, seconds) r.loading = seconds end },
+    Timer = { Start = function(_, seconds, override) r.timer = { seconds, override } end, Stop = function() end, Get = function() return r.timeLeft or 0 end },
   }
   local text = read(ROOT .. "core.lua")
   local from = text:find("---@class GossipDiscovery", 1, true)
@@ -140,6 +144,35 @@ do
   r.GPS:Request(1209, flight(2))
   check(count(r.log, "R.Stop") == 1, "the old flight lands")
   check(count(r.log, "R.Start 2") == 1 and r.alive() == 1, "and the new one warms up")
+end
+
+-- a loading screen during the flight: the flight waits, so its times move on by it and the timer is set back to what it showed
+do
+  local r = rig()
+  r.GPS:Request(1209, flight(1))
+  r.onTaxi = true
+  r.advance(2)
+  r.timeLeft = 30
+  r.onEvent(nil, "LOADING_SCREEN_ENABLED")
+  local since = r.now
+  r.now = r.now + 7 -- nothing runs while the game loads
+  r.timeLeft = 23
+  r.onEvent(nil, "LOADING_SCREEN_DISABLED")
+  check(r.shifted and r.shifted[1] == since and r.shifted[2] == 7, "the bar moves on by the loading screen")
+  check(r.timer and r.timer[1] == 30 and r.timer[2] == true, "the timer is set back to what it showed")
+  check(r.loading == 7, "the recording knows how long the loading screen was")
+  r.onTaxi = false
+  r.advance(1)
+  check(count(r.log, "R.Stop") == 1, "the flight that waited is still on its way after the loading screen")
+end
+
+-- a loading screen with no flight going on changes nothing
+do
+  local r = rig()
+  r.onEvent(nil, "LOADING_SCREEN_ENABLED")
+  r.now = r.now + 5
+  r.onEvent(nil, "LOADING_SCREEN_DISABLED")
+  check(r.shifted == nil and r.timer == nil, "nothing is moved without a flight")
 end
 
 print(failures == 0 and "all good" or (failures .. " checks failed"))

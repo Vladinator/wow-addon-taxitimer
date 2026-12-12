@@ -228,7 +228,12 @@ sim.PATH_SPEEDS = {
 	[8673] = { [1] = 30, [2] = 40, [3] = 50, [4] = 40 }, -- Antecedent Isle, Zereth Mortis > Zovaal's Grasp, Zereth Mortis
 	[8674] = { [1] = 30, [2] = 40, [3] = 50, [4] = 40 }, -- Zovaal's Grasp, Zereth Mortis > Antecedent Isle, Zereth Mortis
 	[8684] = { [1] = 50, [3] = 40 }, -- Sepulcher Of The First Ones, Zereth Mortis > Sepulcher Overlook, Zereth Mortis
+	[9354] = { [1] = 25, [3] = 40 }, -- Valdrakken, Thaldraszus > Cascades Canyon, Ohn'ahran Plains
+	[9355] = { [1] = 40, [3] = 30, [18] = 40 }, -- Cascades Canyon, Ohn'ahran Plains > The Throughway, Zaralek Cavern
+	[9356] = { [1] = 40, [13] = 25 }, -- The Throughway, Zaralek Cavern > Loamm, Zaralek Cavern
+	[9358] = { [3] = 30, [14] = 30, [16] = 40 }, -- The Throughway, Zaralek Cavern > Cascades Canyon, Ohn'ahran Plains
 	[9376] = { [3] = 40, [7] = 25 }, -- Old Loamm Road, Zaralek Cavern > Dragonscale Camp, Zaralek Cavern
+	[9378] = { [3] = 50 }, -- Old Loamm Road, Ohn'ahran Plains > Shady Sanctuary, Ohn'ahran Plains
 	[9382] = { [1] = 25 }, -- Old Loamm Road, Ohn'ahran Plains > Old Loamm Road, Zaralek Cavern
 	[9591] = { [10] = 30, [11] = 20 }, -- Faerin's Advance, Azj-Kahet > Weaver's Lair, Azj-Kahet
 	[9751] = { [16] = 45, [17] = 40, [18] = 50 }, -- Gundargaz, The Ringing Deeps > Dornogal, Isle of Dorn
@@ -275,6 +280,7 @@ sim.PATH_RAMPS = {
 	[6945] = { takeoff = { 25, 25 }, landing = { 25 } }, -- Seeker's Outpost, Zuldazar > Castaway Encampment, Zuldazar
 	[7073] = { takeoff = { 25, 25 }, landing = { 25 } }, -- Fletcher's Hollow, Drustvar > Vigil Hill, Tiragarde Sound
 	[9353] = { takeoff = { 25, 25 }, landing = { 25 } }, -- Dragonscale Camp, Zaralek Cavern > Loamm, Zaralek Cavern
+	[9354] = { takeoff = { 25, 25 } }, -- Valdrakken, Thaldraszus > Cascades Canyon, Ohn'ahran Plains
 	[9590] = { takeoff = { 20, 25, 40 }, landing = { 30 } }, -- Weaver's Lair, Azj-Kahet > Faerin's Advance, Azj-Kahet
 	[9591] = { takeoff = { 30, 30, 40 } }, -- Faerin's Advance, Azj-Kahet > Weaver's Lair, Azj-Kahet
 	[9673] = { takeoff = { 20, 35 } }, -- Dunelle's Kindness, Hallowfall > Hillhelm Family Farm, Hallowfall

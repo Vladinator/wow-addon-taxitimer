@@ -52,5 +52,28 @@ do
   sim.NODE_STOP_OFFSETS = keep
 end
 
+-- the yards left go by the yards seen from above, each stretch by how much it climbs or dives
+do
+  local info = checkpointsOf({ 74, 6, 7 })
+  check(math.abs(lib.GetFlightDistanceLeft(info, 0) - info.distance) < 0.01, "nothing flown leaves all of the flight")
+  check(lib.GetFlightDistanceLeft(info, info.distance2D + 1) == 0, "all of it flown leaves nothing")
+  local last = info.distance
+  local falling = true
+  for flown = 0, info.distance2D, info.distance2D / 50 do
+    local left = lib.GetFlightDistanceLeft(info, flown)
+    falling = falling and left <= last + 0.01
+    last = left
+  end
+  check(falling, "the yards left only go down as more is flown")
+  -- a dive: 10 yards seen from above that are 100 yards of the flight
+  local dive = { steps = {
+    { distance = 100, distance2D = 100, distanceLeft = 200 },
+    { distance = 100, distance2D = 10, distanceLeft = 100 },
+    { distance = 100, distance2D = 100, distanceLeft = 0 },
+  } }
+  check(math.abs(lib.GetFlightDistanceLeft(dive, 105) - 150) < 0.01, "half of a dive seen from above is half of its yards")
+  check(math.abs(lib.GetFlightDistanceLeft(dive, 160) - 50) < 0.01, "and the stretch after it goes on from there")
+end
+
 print(failures == 0 and "all good" or (failures .. " checks failed"))
 return failures

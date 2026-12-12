@@ -16,6 +16,7 @@ db.TAXINODEFLAGS = {
 	ALLIANCE = 1,
 	HORDE = 2,
 	HIDDEN = 4,
+	TRANSIT = 16,
 	PASS = 8,
 }
 

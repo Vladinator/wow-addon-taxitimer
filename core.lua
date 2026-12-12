@@ -210,12 +210,16 @@ local function AddFlightTooltipLines(info, addDestinationName)
 	end
 	if SV:GetOption("debug") then
 		GameTooltip:AddLine(" ")
+		local count = 0
 		for i = 1, #info.nodes do
 			local node = info.nodes[i]
-			GameTooltip:AddLine(format("%d. %s", i, NodeName(node)), 0.8, 0.8, 0.8, false)
+			if not TTL.IsTransitNode(node.nodeID) then
+				count = count + 1
+				GameTooltip:AddLine(format("%d. %s", count, NodeName(node)), 0.8, 0.8, 0.8, false)
+			end
 		end
 		GameTooltip:AddLine(" ")
-		GameTooltip:AddLine(format("Number of nodes: %d", #info.nodes), 0.8, 0.8, 0.8, false)
+		GameTooltip:AddLine(format("Number of nodes: %d", count), 0.8, 0.8, 0.8, false)
 		GameTooltip:AddLine(format("Number of points: %d", #info.points), 0.8, 0.8, 0.8, false)
 		GameTooltip:AddLine(format("Speed: ~ %.1f", info.speed), 0.8, 0.8, 0.8, false)
 		GameTooltip:AddLine(format("Distance: ~ %.1f yards", info.distance), 0.8, 0.8, 0.8, false)
@@ -477,6 +481,21 @@ local Visualization do
 		self.elapsed, self.elapsedAt, self.shown, self.positioned = 0, 0, 0, false
 	end
 
+	-- A loading screen from `since` held the flight for `seconds`: what was set before it moves on by them, as if it never happened.
+	---@param since number
+	---@param seconds number
+	function Progress:Shift(since, seconds)
+		if self.startTime and self.startTime <= since then
+			self.startTime = self.startTime + seconds
+		end
+		if self.elapsedAt <= since then
+			self.elapsedAt = self.elapsedAt + seconds
+			if self.endTime then
+				self.endTime = self.endTime + seconds
+			end
+		end
+	end
+
 	-- The flight is over.
 	function Progress:End()
 		self.flight, self.checkpoints, self.endTime, self.startTime = nil, nil, nil, nil
@@ -524,11 +543,18 @@ local Visualization do
 		return self.endTime and max(self.endTime - now, 0) or 0
 	end
 
-	-- The taxi nodes of the route and when the flight is at them.
+	-- The taxi nodes of the route and when the flight is at them, without the ones that are only passed.
 	---@return TaxiTimerLib-1.0_FlightCheckpoint[]
 	function Progress:GetCheckpoints()
 		if not self.checkpoints and self.flight then
-			self.checkpoints = TTL.GetFlightCheckpoints(self.flight)
+			local checkpoints = {} ---@type TaxiTimerLib-1.0_FlightCheckpoint[]
+			local all = TTL.GetFlightCheckpoints(self.flight)
+			for i = 1, #all do
+				if not all[i].transit then
+					checkpoints[#checkpoints + 1] = all[i]
+				end
+			end
+			self.checkpoints = checkpoints
 		end
 		return self.checkpoints or {}
 	end
@@ -892,7 +918,7 @@ local Visualization do
 			if stopIndex and self.number > stopIndex then
 				GameTooltip:AddLine("Landing before reaching this location.", 0.8, 0.8, 0.8)
 			elseif flown < checkpoint.time then
-				GameTooltip:AddLine(format("%s until it is reached", TimeLeftText(checkpoint.time - flown)), 0.8, 0.8, 0.8)
+				GameTooltip:AddLine(format("Reached in %s", TimeLeftText(checkpoint.time - flown)), 0.8, 0.8, 0.8)
 				-- once a stop is asked for the notch of where we land says so, the others do not offer it again
 				if not stopIndex and TaxiRequestEarlyLanding and self.number < #checkpoints and (self.number == 2 or checkpoints[self.number - 1].time <= flown) then
 					GameTooltip:AddLine("Request Stop: land at this Flight Master.", STOP_COLOR[1], STOP_COLOR[2], STOP_COLOR[3])
@@ -915,7 +941,7 @@ local Visualization do
 		-- the same lines as the other notches, with the time of landing and the confirmation of the stop
 		local landsAt = progress.stopAt or checkpoint.landTime
 		if flown < landsAt then
-			GameTooltip:AddLine(format("%s until it is reached", TimeLeftText(landsAt - flown)), 0.8, 0.8, 0.8)
+			GameTooltip:AddLine(format("Reached in %s", TimeLeftText(landsAt - flown)), 0.8, 0.8, 0.8)
 		end
 		GameTooltip:AddLine("Stop requested: landing at this Flight Master.", STOP_COLOR[1], STOP_COLOR[2], STOP_COLOR[3])
 		GameTooltip:Show()
@@ -1417,6 +1443,12 @@ local Visualization do
 	end
 
 	-- We are flying: the bar and the clock begin to run, both from here.
+	---@param since number
+	---@param seconds number
+	function Visualization:Shift(since, seconds)
+		progress:Shift(since, seconds)
+	end
+
 	function Visualization:Takeoff()
 		progress:Takeoff(GetTime())
 	end
@@ -1484,10 +1516,10 @@ local Visualization do
 
 	---@type TaxiTimerLib-1.0_FlightCheckpoint[]
 	local EXAMPLE_CHECKPOINTS = {
-		{ nodeID = 1, name = "Departure", lands = true, pointIndex = 1, distance = 0, time = 0, offset = 0, landDistance = 0, landTime = 0 },
-		{ nodeID = 2, name = "First stop", lands = false, pointIndex = 1, distance = 0, time = 34, offset = 0, landDistance = 0, landTime = 34 },
-		{ nodeID = 3, name = "Second stop", lands = false, pointIndex = 1, distance = 0, time = 61, offset = 0, landDistance = 0, landTime = 61 },
-		{ nodeID = 4, name = "Destination", lands = true, pointIndex = 1, distance = 0, time = 90, offset = 0, landDistance = 0, landTime = 90 },
+		{ nodeID = 1, name = "Departure", lands = true, transit = false, pointIndex = 1, distance = 0, time = 0, offset = 0, landDistance = 0, landTime = 0 },
+		{ nodeID = 2, name = "First stop", lands = false, transit = false, pointIndex = 1, distance = 0, time = 34, offset = 0, landDistance = 0, landTime = 34 },
+		{ nodeID = 3, name = "Second stop", lands = false, transit = false, pointIndex = 1, distance = 0, time = 61, offset = 0, landDistance = 0, landTime = 61 },
+		{ nodeID = 4, name = "Destination", lands = true, transit = false, pointIndex = 1, distance = 0, time = 90, offset = 0, landDistance = 0, landTime = 90 },
 	}
 
 	---@type Partial<TaxiTimerLib-1.0_FlightInfo>
@@ -1634,11 +1666,10 @@ RecordKeeping.MAX_FLIGHTS = 50 -- the oldest are dropped once we keep more than 
 RecordKeeping.MAX_GOSSIP_FLIGHTS = 30
 RecordKeeping.MIN_SECONDS = 5 -- seconds the flight must differ from the estimate by
 RecordKeeping.MIN_SHARE = 0.02 -- or this share of it, if that is more
-RecordKeeping.MAP_CHANGE_SECONDS = 10 -- seconds more for a flight that changes map, as the loading is not part of the estimate
 RecordKeeping.MAX_PER_ROUTE = 3 -- how many of the same route are kept, the same flight again adds nothing
 RecordKeeping.MAX_PER_ROUTE_STOPS = 6 -- the same for stops that were asked for, which say where it can no longer be done
 
--- The seconds the flight took, going by the times that were written down.
+-- The seconds the flight took, going by the times that were written down, without the loading screens (the flight waits for them).
 ---@param record FlightRecord
 ---@return number? seconds
 function RecordKeeping.Duration(record)
@@ -1648,19 +1679,7 @@ function RecordKeeping.Duration(record)
 	end
 	local started = ((record.lastGround or first) + first) / 2
 	local ended = (last + (record.landed or last)) / 2
-	return ended - started
-end
-
----@param record FlightRecord
----@return boolean
-local function ChangesMap(record)
-	local samples = record.samples
-	for i = 2, #samples do
-		if samples[i][5] ~= samples[i - 1][5] then
-			return true
-		end
-	end
-	return false
+	return ended - started - (record.loading or 0)
 end
 
 ---@param route number[]
@@ -1693,7 +1712,7 @@ function RecordKeeping.Worth(record, kept)
 	if not seconds then
 		return false
 	end
-	local least = max(RecordKeeping.MIN_SECONDS, record.estimate * RecordKeeping.MIN_SHARE) + (ChangesMap(record) and RecordKeeping.MAP_CHANGE_SECONDS or 0)
+	local least = max(RecordKeeping.MIN_SECONDS, record.estimate * RecordKeeping.MIN_SHARE)
 	return abs(seconds - record.estimate) >= least
 end
 
@@ -1734,6 +1753,7 @@ local Recorder do
 	---@field public firstTaxi? number When we were first seen on the flight.
 	---@field public lastTaxi? number When we were last seen on the flight.
 	---@field public landed? number When we were first seen having ended the flight.
+	---@field public loading? number Seconds of loading screens during the flight, which the flight waited out.
 	---@field public early? number When we asked to land early at the next taxi node. The flight then ends before the destination so it does not compare to the estimate.
 	---@field public samples number[][] What was seen while on the flight as `{ seconds since clicked, x, y, z, map, speed, stopwatch, remaining, point }`. The position and map are what `UnitPosition` returned. The speed is what `GetUnitSpeed` returned. The stopwatch is the seconds the stopwatch had left. The remaining is the yards we think are left. The point is the index in `points` of the point nearest to us.
 
@@ -1921,9 +1941,24 @@ local Recorder do
 			return
 		end
 		local checkpoints = TTL.GetFlightCheckpoints(flight.info)
-		local flown = GetTime() - flight.record.clicked - flight.record.firstTaxi
-		if flown < checkpoints[#checkpoints - 1].landTime then
-			flight.record.early = Round(GetTime() - flight.record.clicked, 2)
+		local flown = GetTime() - flight.record.clicked - flight.record.firstTaxi - (flight.record.loading or 0)
+		-- the last taxi node before the destination that can be landed at, the ones that are only passed (a tunnel) are not
+		for i = #checkpoints - 1, 2, -1 do
+			if not checkpoints[i].transit then
+				if flown < checkpoints[i].landTime then
+					flight.record.early = Round(GetTime() - flight.record.clicked, 2)
+				end
+				return
+			end
+		end
+	end
+
+	-- a loading screen held the flight
+	---@param seconds number
+	function Recorder:Loading(seconds)
+		local record = current and current.record
+		if record and record.firstTaxi then
+			record.loading = Round((record.loading or 0) + seconds, 2)
 		end
 	end
 
@@ -2137,6 +2172,7 @@ local GPS do
 	---@field public Fly fun(self: GPSTracker) We are on the taxi.
 	---@field public Land fun(self: GPSTracker) The flight has ended.
 	---@field public Discard fun(self: GPSTracker) The flight did not begin.
+	---@field public Shift fun(self: GPSTracker, since: number, seconds: number, timeLeft?: number) A loading screen held the flight.
 	---@field public IsChangingMap fun(self: GPSTracker): boolean If we are off the taxi because the flight is on its way to another map, and not because it ended.
 	---@field public YieldsTo fun(self: GPSTracker, kind: GPSKind): boolean If the flight is let go while it waits for the taxi when a flight of the kind is asked for.
 	local Tracker = {}
@@ -2157,6 +2193,16 @@ local GPS do
 
 	-- We asked to land early.
 	function Tracker:RequestEarlyLanding() end
+
+	-- A loading screen from `since` held the flight for `seconds`: the times set before it move on by them, as if it never happened.
+	---@param since number
+	---@param seconds number
+	function Tracker:Shift(since, seconds)
+		self.waitingOnTaxi = self.waitingOnTaxi + seconds
+		if self.lastOnTaxi and self.lastOnTaxi <= since then
+			self.lastOnTaxi = self.lastOnTaxi + seconds
+		end
+	end
 
 	-- A flight is let go for a flight of any kind, unless it says otherwise.
 	function Tracker:YieldsTo()
@@ -2183,7 +2229,8 @@ local GPS do
 	---@class GPSFlight : GPSTracker
 	---@field public areaID? number The taxi map.
 	---@field public info TaxiTimerLib-1.0_FlightInfo
-	---@field public travelScale number What we travel is seen from above, so it is scaled to match the flight distance that includes climbing and descending.
+	---@field public travelScale number The yards of the flight for each yard of it seen from above, on average.
+	---@field public flown2D number The yards flown as seen from above, which is what our position tells.
 	---@field public distance number The yards left of the flight.
 	---@field public timeCorrection? GPSTimeCorrection
 	---@field public stopwatchSet boolean If the timer was started at least once.
@@ -2224,6 +2271,7 @@ local GPS do
 			wasOnTaxi = false,
 			waitingOnTaxi = GetTime(),
 			warmup = TAXI_WARMUP,
+			flown2D = 0,
 			distance = info.distance,
 			stopwatchSet = false,
 		}, Flight)
@@ -2260,11 +2308,12 @@ local GPS do
 		return min(dx * dx + dy * dy, sx * sx + sy * sy) > TAXI_MAX_MAP_CHANGE_DISTANCE * TAXI_MAX_MAP_CHANGE_DISTANCE
 	end
 
-	-- The yards flown since the last tick, from where we were and are, or by speed and time in instances where there is no position.
+	-- The yards flown since the last tick: seen from above (`flat`) from where we were and are, or by speed and time in instances where there is no position.
 	---@param x? number
 	---@param y? number
 	---@param mapID? number
-	---@return number?
+	---@return number? step
+	---@return boolean? flat
 	function Flight:Step(x, y, mapID)
 		local lastMapID = self.lastMapID
 		-- going from one map of the points to another the positions do not compare, but a map the points are not on shares its positions with the map they are on
@@ -2273,9 +2322,9 @@ local GPS do
 		end
 		local lastX, lastY = self.lastX, self.lastY
 		if lastX and lastY and x and y then
-			return sqrt((lastX - x)^2 + (lastY - y)^2) * self.travelScale
+			return sqrt((lastX - x)^2 + (lastY - y)^2), true
 		elseif not x and self.lastTick then
-			return GetUnitSpeed("player") * (GetTime() - self.lastTick)
+			return GetUnitSpeed("player") * (GetTime() - self.lastTick), false
 		end
 	end
 
@@ -2304,10 +2353,18 @@ local GPS do
 
 	-- Takes the yards flown from what is left of the flight and tells the bar and the timer how long it is to go.
 	---@param step number
+	---@param flat boolean If the yards are as seen from above.
 	---@param speed number The speed we fly at.
-	function Flight:Advance(step, speed)
+	function Flight:Advance(step, flat, speed)
 		local info = self.info
-		self.distance = self.distance - step
+		if flat then
+			-- the path tells how many yards of the flight that is, where it climbs or dives it is more
+			self.flown2D = self.flown2D + step
+			self.distance = TTL.GetFlightDistanceLeft(info, self.flown2D)
+		else
+			self.flown2D = self.flown2D + step / self.travelScale
+			self.distance = self.distance - step
+		end
 		if self.distance <= 0 or speed <= 0 then
 			return
 		end
@@ -2347,9 +2404,9 @@ local GPS do
 		local speed = GetLiveSpeed(self.areaID, self.info.speedModifier)
 		local x, y, z, mapID = UnitPosition("player")
 		if self.lastTick then
-			local step = self:Step(x, y, mapID)
+			local step, flat = self:Step(x, y, mapID)
 			if step then
-				self:Advance(step, speed)
+				self:Advance(step, flat == true, speed)
 			end
 		end
 		Recorder:Tick(x, y, z, mapID, self.distance)
@@ -2388,6 +2445,24 @@ local GPS do
 
 	function Flight:Pause()
 		self.lastX = nil
+	end
+
+	---@param since number
+	---@param seconds number
+	---@param timeLeft? number What the timer showed when the loading screen began.
+	function Flight:Shift(since, seconds, timeLeft)
+		Tracker.Shift(self, since, seconds)
+		if self.lastTick and self.lastTick <= since then
+			self.lastTick = self.lastTick + seconds
+		end
+		if self.wasOnTaxi then
+			Visualization:Shift(since, seconds)
+			Recorder:Loading(seconds)
+		end
+		-- the timer ran on through the loading screen, so it is set back to what it showed
+		if self.stopwatchSet and timeLeft and timeLeft > 0 then
+			Timer:Start(timeLeft, true)
+		end
 	end
 
 	-- a flight we know the route of is only let go for another one, and not for a gossip option that may not put us on a flight at all
@@ -2480,6 +2555,31 @@ local GPS do
 		return true
 	end
 
+	local loadingSince ---@type number? When the loading screen began.
+	local loadingTimeLeft ---@type number? What the timer showed then.
+
+	-- The flight waits while the game loads, so the time of a loading screen is left out of it.
+	---@param shown boolean
+	function GPS:OnLoadingScreen(shown)
+		if shown then
+			loadingSince = GetTime()
+			loadingTimeLeft = flight and flight.wasOnTaxi and Timer:Get() or nil
+		elseif loadingSince then
+			local since = loadingSince
+			loadingSince = nil
+			if flight then
+				flight:Shift(since, GetTime() - since, loadingTimeLeft)
+			end
+		end
+	end
+
+	local frame = CreateFrame("Frame")
+	RegisterFrameEvent(frame, "LOADING_SCREEN_ENABLED")
+	RegisterFrameEvent(frame, "LOADING_SCREEN_DISABLED")
+	frame:SetScript("OnEvent", function(_, event)
+		GPS:OnLoadingScreen(event == "LOADING_SCREEN_ENABLED")
+	end)
+
 	-- A flight was requested and we're waiting to get on the taxi.
 	---@param areaID? number The taxi map.
 	---@param info TaxiTimerLib-1.0_FlightInfo
@@ -2532,9 +2632,9 @@ local State do
 	function State:UpdateButton(button)
 		self:Update()
 		if button.taxiNodeData then
-			self:Select(self.nodes[button.taxiNodeData.slotIndex] or button.taxiNodeData)
+			self:Select(TTL.GameAPI.GetNodeFromSlotIndex(button.taxiNodeData.slotIndex) or button.taxiNodeData)
 		else
-			self:Select(self.nodes[button:GetID()])
+			self:Select(TTL.GameAPI.GetNodeFromSlotIndex(button:GetID()))
 		end
 	end
 
@@ -2565,11 +2665,11 @@ local State do
 	function State:ButtonTooltip()
 		local info = self:GetFlightInfo()
 		if not info then
-			if self.from ~= self.to and SV:GetOption("debug") then
+			if self.to and self.from ~= self.to and SV:GetOption("debug") then
 				GameTooltip:AddLine(" ")
 				GameTooltip:AddLine(format("No taxi data for map: %s (%d nodes)", tostring(self.areaID), #self.nodes), 0.8, 0.8, 0.8, true)
 				GameTooltip:AddLine(format("From: %s", self.from and self.from.name or "N/A"), 0.8, 0.8, 0.8, true)
-				GameTooltip:AddLine(format("To: %s", self.to and self.to.name or "N/A"), 0.8, 0.8, 0.8, true)
+				GameTooltip:AddLine(format("To: %s", self.to.name), 0.8, 0.8, 0.8, true)
 				GameTooltip:Show()
 			end
 			return
@@ -2652,7 +2752,7 @@ local State do
 	---@param slotIndex number
 	function State:OnTakeTaxiNode(slotIndex)
 		self:Update()
-		self:Select(self.nodes[slotIndex])
+		self:Select(TTL.GameAPI.GetNodeFromSlotIndex(slotIndex))
 		local info = self:GetFlightInfo()
 		if info then
 			GPS:Request(self.areaID, info)

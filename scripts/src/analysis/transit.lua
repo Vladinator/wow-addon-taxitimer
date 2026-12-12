@@ -48,5 +48,11 @@ return function(analyses)
 			end
 		end
 	end
+	-- the game files say so for the tunnels between two layers of a map, whatever they are named and however often they were flown
+	for id in pairs(data.nodes) do
+		if data.lib.IsTransitNode(id) then
+			transit[id] = transit[id] or passed[id] or 0
+		end
+	end
 	return transit
 end

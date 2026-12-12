@@ -369,6 +369,8 @@ local function gps()
     GetUnitSpeed = function() return 0 end,
     PlaySound = function() end, FlashClientIcon = function() end,
     hooksecurefunc = function() end,
+    CreateFrame = function() return { SetScript = function() end } end,
+    RegisterFrameEvent = function() end,
     C_Timer = { NewTicker = function(_, fn)
       local t = { fn = fn }
       function t:Cancel() self.cancelled = true end
@@ -379,9 +381,9 @@ local function gps()
       GetOption = function(_, key) if key == "record" then return r.record end return r.debug end,
       AddGossipFlight = function(_, entry, max) r.entries[#r.entries + 1] = entry r.max = max end,
     },
-    TTL = { Speed = function() return 30 end, GetFlightTimeLeft = function(_, d) return d / 30 end },
+    TTL = { Speed = function() return 30 end, GetFlightTimeLeft = function(_, d) return d / 30 end, GetFlightDistanceLeft = function(info, flown) return info.distance - flown end },
     Visualization = { Start = function() r.log[#r.log + 1] = "V.Start" end, Takeoff = function() end, SetProgress = function() end, RequestStop = function() end },
-    Recorder = { Start = function() end, Tick = function() end, Idle = function() r.idle = (r.idle or 0) + 1 end, Stop = function() end, RequestStop = function() end },
+    Recorder = { Start = function() end, Tick = function() end, Idle = function() r.idle = (r.idle or 0) + 1 end, Stop = function() end, RequestStop = function() end, Loading = function() end },
     Timer = { Start = function() end, Stop = function() end, Get = function() return 0 end },
   }
   local text = read(ROOT .. "core.lua")

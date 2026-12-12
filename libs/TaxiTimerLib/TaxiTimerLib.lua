@@ -30,6 +30,7 @@ lib.FLAVOR = {
 ---@field public HORDE number Usable by Horde.
 ---@field public HIDDEN number Hidden from the map, but can be passed through.
 ---@field public PASS number Hidden from the map as a valid landing destination, but can be passed through.
+---@field public TRANSIT number Where a flight goes from one layer of the map to another, which is passed and never landed at.
 
 ---@class TaxiTimerLib-1.0_TaxiPathStruct
 ---@field public ID 1
@@ -592,6 +593,19 @@ local function CanBePassed(nodeId, faction)
 	return faction == "Alliance" and alliance or faction == "Horde" and horde or not faction
 end
 
+-- If the taxi node is where a flight goes from one layer of the map to another, which is passed and never landed at.
+---@param nodeId number
+---@return boolean
+function lib.IsTransitNode(nodeId)
+	if not hasLookup then
+		BuildLookup()
+	end
+
+	local row = nodeRows[nodeId]
+
+	return row ~= nil and HasFlag(row[lib.DB.TAXINODES.FLAGS], lib.DB.TAXINODEFLAGS.TRANSIT)
+end
+
 -- Some taxi nodes are never shown on the taxi map, they are only passed on the way (like the tunnels into Zaralek Cavern), so a trip can have taxi nodes in between that the game does not give us.
 -- When there is no path between two taxi nodes, this finds the trip with the fewest paths that does it, and only if there is one such trip. Every path of it is one of the paths of the game files.
 -- A taxi node the taxi map shows is not passed on a trip, as the game gives the ones it shows (a taxi node that is phased out is not shown, and the trip can pass that).
@@ -1005,9 +1019,11 @@ end
 ---@field public distance2D? number The yards flown as seen from above.
 ---@field public speed? number The average speed in yards per second.
 ---@field public intervals? number[] The yards flown between each point of the segment and the next.
+---@field public intervals2D? number[] The same as seen from above.
 
 ---@class TaxiTimerLib-1.0_FlightStep
 ---@field public distance number The yards flown between a point and the next.
+---@field public distance2D number The same as seen from above.
 ---@field public speed number The speed in yards per second it is flown at.
 ---@field public distanceLeft number The yards left of the flight after it.
 ---@field public durationLeft number The seconds left of the flight after it.
@@ -1134,8 +1150,8 @@ function lib.GetFlightGeometry(nodes, shown, faction, trips)
 	for i = 1, #segments do
 		local segment = segments[i]
 		local segmentDistance, intervals = lib.CatmullDistance(segment.points)
-		local segmentDistance2D = lib.CatmullDistance(segment.points, true)
-		segment.distance, segment.distance2D, segment.intervals = segmentDistance, segmentDistance2D, intervals
+		local segmentDistance2D, intervals2D = lib.CatmullDistance(segment.points, true)
+		segment.distance, segment.distance2D, segment.intervals, segment.intervals2D = segmentDistance, segmentDistance2D, intervals, intervals2D
 		distance = distance + segmentDistance
 		distance2D = distance2D + segmentDistance2D
 	end
@@ -1189,6 +1205,7 @@ function lib.GetFlightInfoFromGeometry(geometry, areaID, speedModifier)
 	for i = 1, #geometry.segments do
 		local segment = geometry.segments[i]
 		local intervals = segment.intervals or {}
+		local intervals2D = segment.intervals2D or intervals
 		local segmentDuration = 0
 
 		for j = 1, #intervals do
@@ -1202,7 +1219,7 @@ function lib.GetFlightInfoFromGeometry(geometry, areaID, speedModifier)
 			end
 
 			numSteps = numSteps + 1
-			steps[numSteps] = { distance = intervals[j] * scale, speed = speed, distanceLeft = 0, durationLeft = 0 }
+			steps[numSteps] = { distance = intervals[j] * scale, distance2D = intervals2D[j] or intervals[j], speed = speed, distanceLeft = 0, durationLeft = 0 }
 			segmentDuration = segmentDuration + intervals[j] * scale / speed
 		end
 
@@ -1289,6 +1306,28 @@ function lib.GetFlightTimeLeft(info, distance)
 	return 0
 end
 
+-- Returns the yards left of the flight when the given yards were flown as seen from above, which is all the game tells of where
+-- we are. Each stretch climbs or descends by its own, so a dive is many yards flown for the few seen from above.
+---@param info TaxiTimerLib-1.0_FlightInfo
+---@param flown2D number
+---@return number yards
+function lib.GetFlightDistanceLeft(info, flown2D)
+	local steps = info.steps
+
+	for i = 1, #steps do
+		local step = steps[i]
+
+		if flown2D <= step.distance2D then
+			local share = step.distance2D > 0 and flown2D / step.distance2D or 0
+			return step.distanceLeft + step.distance * (1 - share)
+		end
+
+		flown2D = flown2D - step.distance2D
+	end
+
+	return 0
+end
+
 --
 -- MARK: Flight checkpoints
 --
@@ -1298,6 +1337,7 @@ end
 ---@field public nodeID number
 ---@field public name? string
 ---@field public lands boolean If the flight lands at the taxi node (the first and last of the route), `false` where it passes the taxi node without landing.
+---@field public transit boolean If the taxi node is only passed (a tunnel between two layers of the map), so a stop that is asked for lands at the one after it.
 ---@field public pointIndex number The index in `info.points` of the point flown at the taxi node.
 ---@field public distance number The yards flown when it is reached.
 ---@field public time number The seconds flown when it is reached, going by the speeds of the flight. Where the flight cuts the corner to fly past the taxi node it is the last time the stop can be asked for.
@@ -1437,6 +1477,7 @@ function lib.GetFlightCheckpoints(info)
 			nodeID = nodes[i].nodeID,
 			name = nodes[i].name,
 			lands = i == 1 or i == #nodes,
+			transit = lib.IsTransitNode(nodes[i].nodeID),
 			pointIndex = index,
 			distance = distances[index] or 0,
 			time = (times[index] or 0) + offset,

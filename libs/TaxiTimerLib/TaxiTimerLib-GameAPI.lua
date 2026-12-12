@@ -171,14 +171,15 @@ local function FindMissingSlots(slots)
 	UpdateShown()
 end
 
--- Returns the taxi node of a slot of the taxi map.
+-- Returns the taxi node of a slot, which can be on another map than the taxi map we are on.
 ---@param slotIndex number
 ---@return TaxiNodeInfo?
 function api.GetNodeFromSlotIndex(slotIndex)
 	if type(slotIndex) ~= "number" then
 		return
 	end
-	return TaxiMap.nodes[slotIndex]
+	FindMissingSlots({ slotIndex })
+	return TaxiMap.nodes[slotIndex] or TaxiMap.otherNodes[slotIndex]
 end
 
 --

@@ -51,12 +51,9 @@ do
   check(Keeping.Worth(flight(412, { estimate = 400 }), {}), "and is kept when it is")
 end
 
--- a flight that changes map has the loading in it
-do
-  local across = { samples = { { 0.5, 0, 0, 0, 1 }, { 1, 0, 0, 0, 2 } } }
-  check(not Keeping.Worth(flight(108, across), {}), "a flight that changed map has to be off by more")
-  check(Keeping.Worth(flight(120, across), {}), "and is kept when it is")
-end
+-- the loading screens are left out, the flight waits for them
+check(not Keeping.Worth(flight(108, { loading = 7 }), {}), "a flight that is only off by its loading screen is not kept")
+check(Keeping.Worth(flight(115, { loading = 7 }), {}), "one that is off by more is")
 
 -- stops that were asked for are kept, the flights the estimate does not know are
 check(Keeping.Worth(flight(100, { early = 40 }), {}), "a stop that was asked for is kept even when the flight took as long as the estimate says")

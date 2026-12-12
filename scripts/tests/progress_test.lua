@@ -72,5 +72,36 @@ do
   check(missed and progress.stopAt == nil and progress.stopIndex == nil, "the flight goes on as it was when it lands at the destination anyway")
 end
 
+-- a loading screen is left out of the clock, as if it never happened
+do
+  local progress = flight()
+  progress.endTime = 290
+  progress:Shift(20, 7)
+  check(progress:Clock(27) == 20, "the clock does not count the loading screen")
+  check(progress.elapsedAt == 7 and progress.endTime == 297, "the time left moves on by it")
+end
+
+-- what was set after the loading screen began is already right
+do
+  local progress = flight()
+  progress.elapsedAt = 25
+  progress:Shift(20, 7)
+  check(progress.elapsedAt == 25 and progress:Clock(27) == 20, "a position from after the loading screen stays")
+end
+
+-- the taxi nodes that are only passed (a tunnel between two layers of the map) are not on the bar
+do
+  local progress = newProgress()
+  env.TTL = {
+    GetFlightCheckpoints = function()
+      return { { time = 0 }, { time = 50, transit = true }, { time = 120 }, { time = 300 } }
+    end,
+  }
+  progress:Start({ duration = 300 })
+  local checkpoints = progress:GetCheckpoints()
+  check(#checkpoints == 3 and checkpoints[2].time == 120, "the bar leaves out the taxi nodes that are only passed")
+  check(progress:NextStop() == 2, "so a stop is for the next one that can be landed at")
+end
+
 print(failures == 0 and "all good" or (failures .. " checks failed"))
 return failures

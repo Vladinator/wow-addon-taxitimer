@@ -90,11 +90,12 @@ local NODE_FLAGS = {
 	{ "ALLIANCE", 0x1 }, -- an Alliance player can use it
 	{ "HORDE", 0x2 }, -- a Horde player can use it
 	{ "HIDDEN", 0x4 }, -- the map shows it for neither faction, it is only passed on the way (or not in the game any more)
+	{ "TRANSIT", 0x10 }, -- it is where a flight goes from one layer of the map to another (the tunnels into Zaralek Cavern), which is passed and never landed at
 	{ "PASS", 0x8 }, -- a flight can pass it without landing, which it can not if it is only a start or an end, or if it is only part of the game for the players that pass its condition
 }
 
 -- The flags of the taxi nodes in the csv files (`TaxiNodes.Flags`).
-local TAXI_NODE_ALLIANCE, TAXI_NODE_HORDE, TAXI_NODE_CONDITION, TAXI_NODE_END_POINT_ONLY = 0x1, 0x2, 0x8, 0x20
+local TAXI_NODE_ALLIANCE, TAXI_NODE_HORDE, TAXI_NODE_CONDITION, TAXI_NODE_END_POINT_ONLY, TAXI_NODE_MAP_LAYER_TRANSITION = 0x1, 0x2, 0x8, 0x20, 0x200
 
 ---How the flags of a taxi node of a game are made into `NODE_FLAGS`. The games can have their own, as the csv files of each differ.
 ---@alias TaxiParserNodeRule fun(flags: number, mountHorde: number, mountAlliance: number): table<string, boolean>
@@ -114,6 +115,7 @@ function NODE_RULES.default(flags, mountHorde, mountAlliance)
 		HORDE = horde,
 		HIDDEN = hidden,
 		PASS = not util.hasFlag(flags, TAXI_NODE_CONDITION) and not util.hasFlag(flags, TAXI_NODE_END_POINT_ONLY),
+		TRANSIT = util.hasFlag(flags, TAXI_NODE_MAP_LAYER_TRANSITION),
 	}
 end
 
