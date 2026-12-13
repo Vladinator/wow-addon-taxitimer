@@ -61,20 +61,20 @@ local function archiveWithout(archive, leaveOut)
   return path
 end
 
--- a path that is close when flown alone but off when passed through gets the speeds of the flight alone
+-- a path that is close when flown alone but off on a flight that began on it and went on gets the speeds that flight took off at
 do
   local flights = ROOT .. "scripts/tests/data/passthrough_flights.lua"
   local sim = simWithout({ "\t%[6644%] = [^\n]*\n", "\t%[6650%] = [^\n]*\n" })
   local out = analyze(flights, sim)
   check(out:find("2 flights in", 1, true) ~= nil, "both flights are analyzed")
-  check(out:find("add to PATH_SPEEDS:    [6644] = { [1] = 15, [3] = 25, [4] = 40, [11] = 20 }", 1, true) ~= nil, "the speeds of the flight alone are suggested for the path")
-  check(out:find("that passed through it is further off", 1, true) ~= nil, "and it says the flight that passed through is why")
+  check(out:find("add to PATH_RAMPS:    [6644] = { takeoff = { 15, 15, 25 }, landing = { 20 } }", 1, true) ~= nil, "the speeds of taking off and landing are suggested for the path")
+  check(out:find("points 1 to 10 of 12 were flown", 1, true) ~= nil, "and it says how much of the path the flight flew")
 
   -- the flight alone is close to the speeds of the taxi map, so nothing is suggested from it
   local alone = archiveWithout(flights, { true })
   out = analyze(alone, sim)
   check(out:find("1 flights? in") ~= nil, "the flight alone is analyzed")
-  check(out:find("PATH_SPEEDS:    [6644]", 1, true) == nil, "nothing is suggested for the path without a flight that passed through")
+  check(out:find("[6644]", 1, true) == nil, "nothing is suggested for the path without the flight that went on")
   os.remove(alone)
   os.remove(sim)
 end
@@ -98,13 +98,27 @@ do
   check(out:find("add to PATH_SPEEDS:    [5867] = ", 1, true) ~= nil, "the speeds of the path are suggested")
   check(out:find("written with the others: add to NODE_JOINS:    [1856] = { [1942] = { [1858] = { 10, 4 } } }", 1, true) ~= nil, "and the corner of the long flight is written with them")
   check(out:find("would be further off without it", 1, true) ~= nil, "as the long flight is further off without it")
-  -- one path from the taxi node is all there is, so it can be its mount too: that is said and not written
-  check(out:find("add to NODE_SPEEDS:    [1880] = 35", 1, true) ~= nil and out:find("only one path from this taxi node was flown", 1, true) ~= nil, "a speed of a taxi node that one path is all there is for says so")
+  -- no flight went on from the taxi node past another, so it can be its mount too: that is said and not written
+  check(out:find("add to NODE_SPEEDS:    [1880] = 35", 1, true) ~= nil and out:find("no flight from this taxi node went on past another", 1, true) ~= nil, "a speed of a taxi node that can be the speed of its paths says so")
   check(read(sim):find("\t[1880] = 35", 1, true) == nil, "and is not written")
   -- what was written is not taken out again
   out = analyze(flights, sim)
   check(out:find("the sim file already matches what was flown", 1, true) ~= nil or out:find("remove from", 1, true) == nil, "nothing that was written is taken out the next time")
   os.remove(sim)
+end
+
+-- the audit makes the entries again in a copy: it says what the flights give and leaves the sim file alone
+do
+  local simFile = ROOT .. "libs/TaxiTimerLib/sim_mainline.lua"
+  local before = read(simFile)
+  local command = string.format('""%s" "%sscripts/analyze.lua" "--archive=%sscripts/tests/data/hidden_corner_flights.lua" --audit 2>&1"', arg[-1], ROOT, ROOT)
+  local pipe = assert(io.popen(command))
+  local out = pipe:read("*a")
+  pipe:close()
+  check(out:find("made again from the 2 flights of the game", 1, true) ~= nil, "the audit runs on the flights")
+  check(out:find("PATH_SPEEDS [5867] = ", 1, true) ~= nil, "an entry the two flights give another way is listed")
+  check(out:find("no flight of the game flies it", 1, true) ~= nil, "and the entries none of them flies")
+  check(read(simFile) == before, "the sim file is as it was")
 end
 
 print(failures == 0 and "all good" or (failures .. " checks failed"))

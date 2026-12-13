@@ -177,6 +177,7 @@ return function(ctx, common)
 		for _, list in pairs(landings.byKey) do landingTotal = landingTotal + #list end
 		if takeoffCount < 2 or landingCount < 2 or takeoffCount * 2 <= takeoffTotal or landingCount * 2 <= landingTotal then
 			out[#out + 1] = "    not sure about this one as too few flights agree, fly a few more single path flights on this taxi map"
+			return -- it is not written, so the paths are looked at with what the sim file has
 		end
 		if takeoff == "" and landing == "" then
 			candidate = nil

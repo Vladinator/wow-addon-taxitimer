@@ -46,6 +46,8 @@ Options:
 	--update-baseline make what the simulation does now the baseline (after a change that was looked into and is good)
 	--tolerance=S   the seconds a flight can get worse by for --check (default 1)
 	--baseline=FILE the file the baseline is kept in (default is `data/baseline.lua` next to this script)
+	--audit         make the entries of the sim files for single taxi nodes and paths again from the flights alone (in a copy, the sim files are not changed) and list the ones that differ, in place of the analysis: what was written by hand, what the analysis no longer makes, and what the flights do not need, each with what its flights are off by with and without it
+	--only=NAME     only look at the flights recorded on this game (mainline, forever, classic or vanilla)
 	--apply         write the suggested changes to the sim file, and analyze again until there is nothing left to change (the suggestions that need more flights are shown and left out)
 	--archive=FILE  the file every flight is kept in (default is `data/recordings.lua` next to this script)
 	--no-archive    only look at the flights of the saved variables, and do not keep them
@@ -88,6 +90,7 @@ local printEarly = dofile(scriptDir .. "/src/analysis/early.lua")()
 local printRoute = dofile(scriptDir .. "/src/analysis/route.lua")(loadData)
 local printCompare = dofile(scriptDir .. "/src/analysis/compare.lua")()
 local checkBaseline = dofile(scriptDir .. "/src/analysis/check.lua")(ctx)
+local audit = dofile(scriptDir .. "/src/analysis/audit.lua")(ctx)
 local printGossip = dofile(scriptDir .. "/src/analysis/gossip.lua")(ctx)
 local gossipDb = dofile(scriptDir .. "/src/analysis/gossipdb.lua")(ctx)
 
@@ -119,7 +122,7 @@ local function analyzeFlights(quiet)
 			if not quiet then
 				warn("flight %s skipped as it is not in a format this script knows", tostring(index))
 			end
-		else
+		elseif not opts.only or opts.audit or getClient(record) == opts.only then
 			local data, dataErr = loadData(opts.client or getClient(record), opts.simFile)
 			if not data then
 				if not quiet then
@@ -211,6 +214,10 @@ local superseded = opts.keepSuperseded and {} or leaveOutSuperseded(analyses)
 if opts.check or opts.updateBaseline then
 	os.exit(checkBaseline(analyses, opts) and 0 or 1)
 end
+if opts.audit then
+	audit(analyses, opts, scriptPath)
+	os.exit(0)
+end
 printSummary(analyses, superseded, guarded, source, opts.worstSeconds)
 
 if opts.suggest and #analyses > 0 then
@@ -248,7 +255,8 @@ if #opts.paths > 0 then
 end
 
 local resolved = printGossip(gossipRecords, loadData, getClient, analyses, gossipDb.read())
-if opts.apply and #resolved > 0 then
+-- only with the files of the addon, another sim file is a trial
+if opts.apply and not opts.simFile and #resolved > 0 then
 	-- an option that two flights say different things about is not written
 	local byOption, conflicts = {}, {} ---@type table<string, GossipDbEntry>, table<string, boolean>
 	for _, entry in ipairs(resolved) do

@@ -12,6 +12,7 @@ local TRANSIT_SKIP_POINTS = 3 -- points next to a taxi node that flights only pa
 local PATH_CHECKPOINTS_WORSE = 2 -- seconds the taxi nodes along the way can get further from where the flights were, in all, for the speeds of a path to be suggested
 local SINGLE_HOP_WORSE = 0.5 -- seconds a flight of only that path can get worse for the speeds of the path to be suggested, as such a flight is the clearest there is of how the path is flown
 local RAMP_MAX_POINTS = 6 -- points at one end of a path that can be taking off or landing, a longer stretch that is flown slower is a slow part of the path
+local SHAPE_MIN_SECONDS = 0.5 -- seconds the flights on a path must be closer by for its slow ends to be written another way than the flight they were seen on gives
 local ELSEWHERE_SECONDS = 3 -- seconds a flight is off by on the rest of its route for where it was at the taxi nodes along the way to say nothing of a path
 
 ---What the suggestions for paths came to, over all of the taxi maps of a game.
@@ -26,6 +27,14 @@ local ELSEWHERE_SECONDS = 3 -- seconds a flight is off by on the rest of its rou
 ---@field small number How many paths were a little off, and are left alone.
 ---@field alone table<number, table> What a flight of only that path showed of it (a `SuggestPathFlight`), where it was close to the speeds of the taxi map.
 ---@field passed table<number, FlightAnalysis> The flight that passed through a path and found it off, where it did not fly all of it.
+---@field ends table<number, SuggestEnds> What a flight of only that path flew of it, to see if its slow ends are flown by the flights that pass through as well.
+
+---What a flight that took off and landed on a path flew of it.
+---@class SuggestEnds
+---@field spread table<number, number> The speed flown from each of the points.
+---@field split SuggestSplit
+---@field cruise number
+---@field last number The last point that sets a speed.
 
 ---The stretches of a path that one flight flew, with the seconds the speeds of the taxi map give them.
 ---@alias SuggestStretches { interval: FlownStretch, step: table? }[]
@@ -45,7 +54,7 @@ return function(ctx, common)
 
 	---@return SuggestPaths
 	function paths.new()
-		return { lines = {}, notes = {}, order = {}, new = {}, rampLines = {}, newRamps = {}, support = {}, small = 0, alone = {}, passed = {} }
+		return { lines = {}, notes = {}, order = {}, new = {}, rampLines = {}, newRamps = {}, support = {}, small = 0, alone = {}, passed = {}, ends = {} }
 	end
 
 	-- If two flights flew a path at the same speeds, going by the points both of them have a speed for.
@@ -227,6 +236,24 @@ return function(ctx, common)
 		return true
 	end
 
+	-- What a path is given for taking off or landing by what was flown: the speeds, an empty list where it was flown at the speed of the taxi map and the taxi map has speeds for it, and nothing where the taxi map has none either.
+	---@param flown number[]
+	---@param ofMap? number[] The speeds of the taxi map.
+	---@return number[]?
+	local function rampFor(flown, ofMap)
+		if #flown > 0 or (ofMap and #ofMap > 0) then
+			return flown
+		end
+	end
+
+	-- if two of them are the same, where none is not the same as an empty list
+	---@param a? number[]
+	---@param b? number[]
+	---@return boolean
+	local function sameRamp(a, b)
+		return (a == nil) == (b == nil) and sameList(a or {}, b or {})
+	end
+
 	-- the speeds of the points as the points where the speed changed, from the speed of the taxi map
 	---@param spread table<number, number>
 	---@param first number
@@ -347,13 +374,16 @@ return function(ctx, common)
 		end
 		---@cast ramp TaxiTimerLib-1.0_PathRamp
 		local merged = { takeoff = ramp.takeoff, landing = ramp.landing } ---@type TaxiTimerLib-1.0_PathRamp
+		local area = f.a.record.area
+		local ofMap = area and f.a.lib.Sim.AREA_RAMPS[area] or nil
+		-- a speed the path sets is flown in place of the ones of the taxi map as it is, so there is no empty list to give it
 		if f.takesOff and split.takeoffDone then
-			merged.takeoff = #split.takeoff > 0 and split.takeoff or nil
+			merged.takeoff = rampFor(split.takeoff, not split.set[split.first] and ofMap and ofMap.takeoff or nil)
 		end
 		if f.lands and split.landingDone then
-			merged.landing = #split.landing > 0 and split.landing or nil
+			merged.landing = rampFor(split.landing, not next(split.set) and ofMap and ofMap.landing or nil)
 		end
-		if not state.rampLines[path] and sameList(merged.takeoff or {}, f.ramp and f.ramp.takeoff or {}) and sameList(merged.landing or {}, f.ramp and f.ramp.landing or {}) then
+		if not state.rampLines[path] and sameRamp(merged.takeoff, f.ramp and f.ramp.takeoff) and sameRamp(merged.landing, f.ramp and f.ramp.landing) then
 			return -- the sim file has them
 		end
 		local parts = {}
@@ -391,7 +421,7 @@ return function(ctx, common)
 		else
 			-- what is flown as taking off and landing is not a speed of the path, it is only flown where the flight begins and ends
 			local split = f.split
-			local ramps = split ~= nil and (#split.takeoff > 0 or #split.landing > 0 or f.ramp ~= nil)
+			local ramps = split ~= nil
 			local speeds = ramps and split and split.set or flown.speeds
 			for _, point in ipairs(util.keys(speeds)) do
 				-- the speed it was entered at is the one the path before it left at, so it is not the path that sets it
@@ -434,10 +464,11 @@ return function(ctx, common)
 	---@return boolean
 	local function sameRamps(m, path, split, takesOff, lands, baseline)
 		local ramp = m.sim.pathRamps[path]
-		if takesOff and split.takeoffDone and not sameList(ramp and ramp.takeoff or {}, split.takeoff) then
+		local ofMap = m.lib.Sim.AREA_RAMPS[m.map]
+		if takesOff and split.takeoffDone and not sameRamp(ramp and ramp.takeoff, rampFor(split.takeoff, ofMap and ofMap.takeoff)) then
 			return false
 		end
-		if lands and split.landingDone and not sameList(ramp and ramp.landing or {}, split.landing) then
+		if lands and split.landingDone and not sameRamp(ramp and ramp.landing, rampFor(split.landing, ofMap and ofMap.landing)) then
 			return false
 		end
 		local speeds = m.sim.paths[path]
@@ -498,7 +529,14 @@ return function(ctx, common)
 		if (takesOff or lands) and (whole or nearlyWhole) then
 			split = splitRamps(spread, flown.first, flown.last, count, baseline, takesOff, lands)
 		end
-		local rampsMatter = split ~= nil and (#split.takeoff > 0 or #split.landing > 0 or ramp ~= nil)
+		if split and whole and takesOff and lands and split.takeoffDone and split.landingDone and (#split.takeoff > 0 or #split.landing > 0) then
+			state.ends[path] = { spread = spread, split = split, cruise = baseline, last = min(flown.last, count - 1) }
+		end
+		-- also where it was flown at the speed of the taxi map from the start or to the end and the taxi map has speeds for that
+		local ofMap = lib.Sim.AREA_RAMPS[m.map]
+		local rampsMatter = split ~= nil and (ramp ~= nil
+			or (split.takeoffDone and rampFor(split.takeoff, ofMap and ofMap.takeoff) ~= nil)
+			or (split.landingDone and rampFor(split.landing, ofMap and ofMap.landing) ~= nil))
 		local text = format("%.0f sec %s than the speeds of the taxi map give", abs(gain), gain > 0 and "shorter" or "longer")
 		-- a path that is flown at one speed all the way does not need every point of it to be seen, the points next to a taxi node we passed are skipped by the game
 		local distinct, numDistinct = distinctSpeeds(spread)
@@ -587,13 +625,82 @@ return function(ctx, common)
 		local flights = common.flightErrors(m.lib, m.map, m.tried)
 		local seconds = 0
 		for i, flight in ipairs(m.tried) do
+			-- a flight of one path has no rest of a route, what is not on the stretches that were seen is the same path
 			local onPath, rest = offOnPath(m, flight, path)
-			if onPath and rest then
+			if onPath and rest and #flight.analysis.record.route > 2 then
 				flights[i] = abs(onPath) + abs(rest)
 			end
 			seconds = seconds + flights[i]
 		end
 		return seconds, flights
+	end
+
+	-- The slow ends of a path are taking off and landing where only the flights that begin and end there fly them, and speeds of the path where the flights that pass through fly them too.
+	-- One flight of the path can not tell, so each end is tried both ways and the lines are written the way that brings all of the flights on the path closest.
+	---@param m SuggestMap
+	---@param state SuggestPaths
+	---@param path number
+	local function shapeEnds(m, state, path)
+		local ends = state.ends[path]
+		local known = state.lines[path] or state.rampLines[path]
+		if not ends or not known or state.new[path] == false or state.newRamps[path] == false or m.sim.paths[path] or m.sim.pathRamps[path] then
+			return
+		end
+		local lib, split = m.lib, ends.split
+		local ofMap = lib.Sim.AREA_RAMPS[m.map]
+		---@param speeds? table<number, number>
+		---@param ramp? TaxiTimerLib-1.0_PathRamp
+		---@return number seconds
+		local function off(speeds, ramp)
+			local restoreSpeeds = override(lib.Sim, "PATH_SPEEDS", path, speeds)
+			local restoreRamp = override(lib.Sim, "PATH_RAMPS", path, ramp)
+			local seconds = offForPath(m, path)
+			restoreRamp()
+			restoreSpeeds()
+			return seconds
+		end
+		local best = off(state.new[path] or nil, state.newRamps[path] or nil) - SHAPE_MIN_SECONDS
+		local bestSpeeds ---@type table<number, number>?
+		local bestRamp ---@type TaxiTimerLib-1.0_PathRamp?
+		local found = false
+		for shape = 1, 4 do
+			local asTakeoff, asLanding = shape % 2 == 1, shape <= 2
+			local speeds = ends.split.set
+			if not (asTakeoff and asLanding) then
+				speeds = collapseSpeeds(ends.spread, asTakeoff and split.first or 1, asLanding and split.last or ends.last, ends.cruise)
+			end
+			---@type TaxiTimerLib-1.0_PathRamp
+			local ramp = {
+				takeoff = asTakeoff and rampFor(split.takeoff, not speeds[split.first] and ofMap and ofMap.takeoff or nil) or nil,
+				landing = asLanding and rampFor(split.landing, not next(speeds) and ofMap and ofMap.landing or nil) or nil,
+			}
+			local seconds = off(next(speeds) and speeds or nil, (ramp.takeoff or ramp.landing) and ramp or nil)
+			if seconds < best then
+				best, bestSpeeds, bestRamp, found = seconds, speeds, ramp, true
+			end
+		end
+		if not found or not bestSpeeds or not bestRamp then
+			return
+		end
+		local comment = known:match(" %-%- (.*)$") or ""
+		state.lines[path], state.new[path], state.rampLines[path], state.newRamps[path] = nil, nil, nil, nil
+		if next(bestSpeeds) then
+			local parts = {} ---@type string[]
+			for _, point in ipairs(util.keys(bestSpeeds)) do
+				parts[#parts + 1] = format("[%d] = %d", point, bestSpeeds[point])
+			end
+			setLine(state, path, bestSpeeds, format("    add to PATH_SPEEDS:    [%d] = { %s }, -- %s", path, concat(parts, ", "), comment))
+		end
+		if bestRamp.takeoff or bestRamp.landing then
+			local parts = {} ---@type string[]
+			if bestRamp.takeoff then
+				parts[#parts + 1] = format("takeoff = { %s }", concat(bestRamp.takeoff, ", "))
+			end
+			if bestRamp.landing then
+				parts[#parts + 1] = format("landing = { %s }", concat(bestRamp.landing, ", "))
+			end
+			setRampLine(state, path, bestRamp, format("    add to PATH_RAMPS:    [%d] = { %s }, -- %s", path, concat(parts, ", "), comment))
+		end
 	end
 
 	-- a path is flown by more than the flight it was seen on, so what a line sets must make all of the flights on the path closer to how long they took, or the flights disagree
@@ -603,6 +710,9 @@ return function(ctx, common)
 	local function keepTheOnesThatHelp(m, state, onMap)
 		local lib = m.lib
 		for _, path in ipairs(state.order) do
+			if onMap[path] then
+				shapeEnds(m, state, path)
+			end
 			local new, newRamp = state.new[path], state.newRamps[path]
 			-- only the flights of this taxi map say if a path they flew is better with it, the lines of the paths of other taxi maps are for those to judge
 			if (new ~= nil or newRamp ~= nil) and (state.lines[path] or state.rampLines[path]) and onMap[path] then

@@ -48,7 +48,7 @@ return function(ctx)
 	common.PATH_MIN_SECONDS = 5 -- seconds a path must differ from the speeds of its taxi map before it is suggested to have its own speeds
 	common.ODD_SECONDS = 10 -- seconds a flight can be off by before the data of its taxi map looks odd
 	common.THIN = held.ONE_FLIGHT -- what a suggestion says when one flight is all there is to go by, it is not written unless asked for
-	common.ONE_PATH = held.ONE_PATH
+	common.NO_ONWARD = held.NO_ONWARD
 
 	-- if a suggestion is one that is written
 	---@param line string?

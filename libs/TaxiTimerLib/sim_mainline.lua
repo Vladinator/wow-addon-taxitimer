@@ -285,6 +285,7 @@ sim.PATH_SPEEDS = {
 	[4855] = { [1] = 30, [3] = 40, [10] = 30 }, -- Yrel's Watch, Nagrand > Rilzit's Holdfast, Nagrand
 	[5072] = { [1] = 15, [2] = 30, [3] = 40, [4] = 45, [5] = 50, [13] = 40, [14] = 30 }, -- Zangarra, Talador > Vault of the Earth, Tanaan Jungle
 	[5088] = { [1] = 15, [2] = 30, [3] = 40, [4] = 50, [15] = 40, [16] = 30 }, -- Vault of the Earth, Tanaan Jungle > Elodor (Alliance), Shadowmoon Valley
+	[5090] = { [1] = 15, [2] = 30, [3] = 40, [4] = 50 }, -- The Iron Front, Tanaan Jungle > Fort Wrynn (Alliance), Talador
 	[5111] = { [8] = 35 }, -- Malo's Lookout, Tanaan Jungle > Aktar's Post, Tanaan Jungle
 	[5360] = { [1] = 15, [2] = 30, [9] = 45, [10] = 50, [11] = 40, [12] = 30, [13] = 20, [14] = 15 }, -- Lorlathil, Val'sharah > Challiane's Terrace, Azsuna
 	[5361] = { [5] = 45, [6] = 40, [7] = 35, [8] = 30 }, -- Challiane's Terrace, Azsuna > Lorlathil, Val'sharah
@@ -350,6 +351,7 @@ sim.PATH_RAMPS = {
 	[5064] = { takeoff = { 15, 25, 30, 40 }, landing = { 40, 30 } }, -- Aktar's Post, Tanaan Jungle > The Iron Front, Tanaan Jungle
 	[5065] = { takeoff = { 15, 25, 30, 40 }, landing = { 40, 30 } }, -- Vault of the Earth, Tanaan Jungle > Lion's Watch, Tanaan Jungle
 	[5079] = { takeoff = { 15, 30, 40 }, landing = { 40, 30 } }, -- Bastion Rise, Gorgrond > The Iron Front, Tanaan Jungle
+	[5090] = { landing = { 40, 30 } }, -- The Iron Front, Tanaan Jungle > Fort Wrynn (Alliance), Talador
 	[5111] = { takeoff = { 15, 35, 40 } }, -- Malo's Lookout, Tanaan Jungle > Aktar's Post, Tanaan Jungle
 	[5119] = { takeoff = { 15, 30, 40 }, landing = { 45, 40, 30 } }, -- Vault of the Earth, Tanaan Jungle > Malo's Lookout, Tanaan Jungle
 	[5361] = { takeoff = { 30, 30, 40 } }, -- Challiane's Terrace, Azsuna > Lorlathil, Val'sharah

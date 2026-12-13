@@ -82,6 +82,9 @@ function os.date(format, time) end
 ---@return string? errorMessage
 function os.remove(filename) end
 
+---@return string name A file name that can be used for a file that is only needed for now.
+function os.tmpname() end
+
 ---@param command? string
 ---@return boolean? ok
 ---@return string? how

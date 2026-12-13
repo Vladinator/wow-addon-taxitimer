@@ -10,6 +10,8 @@
 ---@field suggest boolean
 ---@field joins boolean
 ---@field client? TaxiTimerLib-1.0_GameFlavor The game to use instead of the one the flights were recorded on.
+---@field only? TaxiTimerLib-1.0_GameFlavor Only the flights recorded on this game are looked at.
+---@field audit boolean Make the entries of the sim files again from the flights and list what differs, in place of the analysis.
 ---@field simFile? string
 ---@field coverage boolean
 ---@field route number[] The taxi nodes of a route to show the simulation of.
@@ -63,6 +65,7 @@ return function(ctx)
 			apply = false,
 			thin = false,
 			check = false,
+			audit = false,
 			updateBaseline = false,
 			tolerance = 1,
 			baselinePath = ctx.dataDir .. "/baseline.lua",
@@ -127,6 +130,10 @@ return function(ctx)
 				opts.wowDir = option:match("^--wow=(.+)$")
 			elseif option:match("^--sim=.+$") then
 				opts.simFile = option:match("^--sim=(.+)$")
+			elseif option == "--audit" then
+				opts.audit = true
+			elseif option:match("^--only=%w+$") then
+				opts.only = option:match("=(%w+)") --[[@as TaxiTimerLib-1.0_GameFlavor]]
 			elseif option:match("^--client=%w+$") then
 				opts.client = option:match("=(%w+)") --[[@as TaxiTimerLib-1.0_GameFlavor]]
 			elseif option:match("^--near=[%d.]+$") then
