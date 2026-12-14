@@ -15,6 +15,7 @@
 ---@field audit boolean Make the entries of the sim files again from the flights and list what differs, in place of the analysis.
 ---@field simFile? string
 ---@field coverage boolean
+---@field mapChanges boolean List where the flights went from one map to another.
 ---@field route number[] The taxi nodes of a route to show the simulation of.
 ---@field compare number[] The numbers of the two flights to compare.
 ---@field paths string[] Text of the names of the taxi nodes to list the paths of.
@@ -42,7 +43,7 @@ return function(ctx)
 	---@param scriptPath string
 	---@return never
 	local function usage(scriptPath)
-		warn("usage: lua %s [SavedVariables/TaxiTimer.lua] [--wow=FOLDER] [--flight=N] [--all] [--speeds] [--joins] [--coverage] [--checkpoints] [--early] [--paths=TEXT] [--route=ID,ID,...] [--compare=N,M] [--apply] [--routine] [--check] [--update-baseline] [--tolerance=1] [--prune[=MAP]] [--archive=FILE] [--no-archive] [--keep-old] [--worst=5] [--sim=FILE] [--no-suggest] [--client=mainline|forever|classic|vanilla] [--near=25] [--far=60]", scriptPath)
+		warn("usage: lua %s [SavedVariables/TaxiTimer.lua] [--wow=FOLDER] [--flight=N] [--all] [--speeds] [--joins] [--coverage] [--mapchanges] [--checkpoints] [--early] [--paths=TEXT] [--route=ID,ID,...] [--compare=N,M] [--apply] [--routine] [--check] [--update-baseline] [--tolerance=1] [--prune[=MAP]] [--archive=FILE] [--no-archive] [--keep-old] [--worst=5] [--sim=FILE] [--no-suggest] [--client=mainline|forever|classic|vanilla] [--near=25] [--far=60]", scriptPath)
 		os.exit(1)
 	end
 
@@ -55,6 +56,7 @@ return function(ctx)
 			suggest = true,
 			joins = false,
 			coverage = false,
+			mapChanges = false,
 			checkpoints = false,
 			early = false,
 			paths = {},
@@ -105,6 +107,8 @@ return function(ctx)
 				opts.pruneMap = tonumber(option:match("=(%d+)"))
 			elseif option == "--coverage" then
 				opts.coverage = true
+			elseif option == "--mapchanges" then
+				opts.mapChanges = true
 			elseif option:match("^--paths=.+$") then
 				opts.paths[#opts.paths + 1] = option:match("^--paths=(.+)$")
 			elseif option:match("^--route=[%d,]+$") then

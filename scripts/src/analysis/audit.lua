@@ -25,11 +25,9 @@ local PARTNER = { PATH_SPEEDS = "PATH_RAMPS", PATH_RAMPS = "PATH_SPEEDS" }
 ---@field entry AuditEntry As the sim file has it, or as the flights give it where the sim file has none.
 ---@field gives? AuditEntry As the flights give it.
 ---@field flights FlightAnalysis[]
----@field gap? TodoItem What there is to look into, going by the entry alone.
----@field bar boolean If a taxi node is somewhere else on the bar with it.
 
 ---@param ctx AnalysisContext
----@return fun(analyses: FlightAnalysis[], opts: AnalysisOptions, scriptPath: string, brief?: boolean): table<string, TodoItem[]>
+---@return fun(analyses: FlightAnalysis[], opts: AnalysisOptions, scriptPath: string, brief?: boolean)
 return function(ctx)
 	local shim, util = ctx.shim, ctx.util
 	local apply = dofile(ctx.dir .. "/src/analysis/apply.lua")(ctx) ---@type ApplyChanges
@@ -287,16 +285,14 @@ return function(ctx)
 	---@param opts AnalysisOptions
 	---@param scriptPath string
 	---@param brief boolean If only how many entries differ is said, not each of them.
-	---@return TodoItem[] gaps The entries of the sim file the flights do not give, and the ones they are closer without.
 	local function auditClient(client, flights, opts, scriptPath, brief)
-		local gaps = {} ---@type TodoItem[]
 		local data = flights[1].data
 		local lib, sim = data.lib, data.lib.Sim
 		local simFile = ctx.root .. "/libs/TaxiTimerLib/sim_" .. client .. ".lua"
 		local copy = emptied(simFile)
 		if not copy then
 			warn("unable to make a copy of %s", simFile)
-			return gaps
+			return
 		end
 		printf("\nAudit of %s: %s made again from the %d flights of the game\n", simFile, concat(TABLES, ", "), #flights)
 		local command = format('""%s" "%s" "--archive=%s" "--sim=%s" --only=%s --apply 2>&1"', arg[-1], scriptPath, opts.archivePath, copy, client)
@@ -309,7 +305,7 @@ return function(ctx)
 		os.remove(copy)
 		if not made then
 			warn("the analysis of the copy failed:\n%s", output:sub(-2000))
-			return gaps
+			return
 		end
 		local held = waiting(output)
 		local has, gives = entriesOf(sim), entriesOf(made.Sim)
@@ -377,7 +373,6 @@ return function(ctx)
 					text = format("%s\n      the flights give %s", text, show(other.value))
 				end
 				local group ---@type string
-				local gap ---@type TodoItem?
 				if not entry then
 					group = "added"
 					text = format("%s (%d flight%s)", text, #own, #own == 1 and "" or "s")
@@ -386,13 +381,9 @@ return function(ctx)
 				elseif helps and not hurts then
 					group = held[key] and "waits" or "needed"
 					text = format("%s (%s%s)", text, by, held[key] and (": " .. held[key]) or "")
-					if not held[key] then
-						gap = { key = line(shown, shown.value), why = format("in the sim file and its flights are closer with it (%s), but the analysis does not make it", by) }
-					end
 				elseif hurts and not helps then
 					group = "against"
 					text = format("%s (%s)", text, by)
-					gap = { key = line(shown, shown.value), why = format("in the sim file, but its flights are closer without it (%s)", by) }
 				elseif helps then
 					group = "mixed"
 					text = format("%s (%s)", text, by)
@@ -402,9 +393,7 @@ return function(ctx)
 				end
 				groups[group][#groups[group] + 1] = text
 				if #own > 0 then
-					differing[#differing + 1] = { entry = shown, gives = other, flights = own, gap = gap, bar = abs(seconds) >= NODE_SECONDS or abs(yards) >= NODE_YARDS }
-				elseif gap then
-					gaps[#gaps + 1] = gap
+					differing[#differing + 1] = { entry = shown, gives = other, flights = own }
 				end
 			end
 		end
@@ -448,13 +437,10 @@ return function(ctx)
 		---@field fit AuditDiffering[]
 		---@field verdict string
 		---@field text string
-		---@field bar boolean
 		local judged = {} ---@type AuditJudged[]
 		for _, fit in ipairs(fits) do
 			local own, seen = {}, {} ---@type FlightAnalysis[], table<FlightAnalysis, boolean>
-			local bar = false
 			for _, d in ipairs(fit) do
-				bar = bar or d.bar
 				for _, a in ipairs(d.flights) do
 					if not seen[a] then
 						seen[a] = true
@@ -494,7 +480,7 @@ return function(ctx)
 			table.sort(names)
 			local text = format("    %s -- %s (%d flight%s: their paths are off by %.1f sec with the sim file and %.1f with what the flights give, the flights as a whole by %.1f and %.1f%s)", concat(names, ", "), describe(data, fit[1].entry), #own, #own == 1 and "" or "s", with, without, whole, wholeWas,
 				verdict == "mixed" and format("; %d closer with the sim file, %d with what the flights give, %d where the paths say one and the whole flight the other", file, flown, unclear) or "")
-			judged[#judged + 1] = { fit = fit, verdict = verdict, text = text, bar = bar }
+			judged[#judged + 1] = { fit = fit, verdict = verdict, text = text }
 		end
 
 		-- Everything made again at once can come out another way than one fit made again with the rest in place, which is what a new recording meets.
@@ -565,12 +551,6 @@ return function(ctx)
 				end
 			end
 			fitLines[j.verdict][#fitLines[j.verdict] + 1] = j.text
-			-- only a fit that flies the flights another way, or has a taxi node elsewhere on the bar, is one to look into
-			for _, d in ipairs(j.fit) do
-				if d.gap and j.verdict ~= "alone" and (j.verdict ~= "same" or j.bar) then
-					gaps[#gaps + 1] = d.gap
-				end
-			end
 		end
 
 		---@param group string
@@ -611,14 +591,12 @@ return function(ctx)
 		if #worse > 0 and not brief then
 			print(concat(worse, "\n"))
 		end
-		return gaps
 	end
 
 	return function(analyses, opts, scriptPath, brief)
-		local gaps = {} ---@type table<string, TodoItem[]>
 		if not opts.archivePath then
 			warn("--audit needs the file the flights are kept in")
-			return gaps
+			return
 		end
 		local clients, order = {}, {} ---@type table<string, FlightAnalysis[]>, string[]
 		for _, a in ipairs(analyses) do
@@ -633,9 +611,8 @@ return function(ctx)
 		end
 		for _, client in ipairs(order) do
 			if not opts.only or opts.only == client then
-				gaps[client] = auditClient(client, clients[client], opts, scriptPath, brief or false)
+				auditClient(client, clients[client], opts, scriptPath, brief or false)
 			end
 		end
-		return gaps
 	end
 end

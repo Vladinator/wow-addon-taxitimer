@@ -45,7 +45,8 @@ Options:
 	--update-baseline make what the simulation does now the baseline (after a change that was looked into and is good)
 	--tolerance=S   the seconds a flight can get worse by for --check (default 1)
 	--baseline=FILE the file the baseline is kept in (default is `data/baseline.lua` next to this script)
-	--audit         make the entries of the sim files for single taxi nodes and paths again from the flights alone (in a copy, the sim files are not changed) and list the ones that differ, in place of the analysis: what was written by hand, what the analysis no longer makes, and what the flights do not need, each with what its flights are off by with and without it
+	--audit         make the entries of the sim files for single taxi nodes and paths again from the flights alone (in a copy, the sim files are not changed) and list the ones that differ, in place of the analysis. Each group of entries that differs is then taken out and made again on its own, with the rest of the sim file in place, which is what tells if it holds up (this takes half an hour). It lists what was written by hand, what the analysis no longer makes, and what the flights do not need, each with what its flights are off by with and without it
+	--mapchanges    list where the flights went from one map to another: if they were held up (a loading screen) or set down elsewhere there, and if the library flies or jumps it
 	--only=NAME     only look at the flights recorded on this game (mainline, forever, classic or vanilla)
 	--apply         write the suggested changes to the sim file, and analyze again until there is nothing left to change (the suggestions that need more flights are shown and left out)
 	--routine       all of what is done after flying, in one run: --apply, then the check against the baseline (which is updated when nothing is worse), the audit, a summary of the new flights, and the list of flights that would settle what is left with what the audit found
@@ -85,6 +86,7 @@ local guards = dofile(scriptDir .. "/src/analysis/guards.lua")(ctx)
 local printSummary = dofile(scriptDir .. "/src/analysis/summary.lua")(ctx)
 local printSpeeds = dofile(scriptDir .. "/src/analysis/speeds.lua")(ctx)
 local printCoverage = dofile(scriptDir .. "/src/analysis/coverage.lua")(ctx)
+local mapChanges = dofile(scriptDir .. "/src/analysis/mapchanges.lua")()
 local printCheckpoints = dofile(scriptDir .. "/src/analysis/checkpoints.lua")(ctx)
 local printPaths = dofile(scriptDir .. "/src/analysis/paths.lua")()
 local printEarly = dofile(scriptDir .. "/src/analysis/early.lua")()
@@ -207,8 +209,7 @@ end
 -- what is left: the flights that would tell, and what no flight can
 ---@param analyses FlightAnalysis[]
 ---@param suggested SuggestedChanges[]
----@param gaps table<string, TodoItem[]> What the audit found for each game.
-local function printTodo(analyses, suggested, gaps)
+local function printTodo(analyses, suggested)
 	for _, changes in ipairs(suggested) do
 		local flights = {} ---@type FlightAnalysis[]
 		for _, a in ipairs(analyses) do
@@ -217,9 +218,6 @@ local function printTodo(analyses, suggested, gaps)
 			end
 		end
 		local items = todo.list(flights, changes.lines, changes.notes)
-		for _, gap in ipairs(gaps[changes.data.client] or {}) do
-			items[#items + 1] = gap
-		end
 		for _, item in ipairs(outdated(flights)) do
 			items[#items + 1] = item
 		end
@@ -228,6 +226,28 @@ local function printTodo(analyses, suggested, gaps)
 			todo.since(changes.data.client, items, flights)
 		end
 	end
+end
+
+-- The baseline as it is in the last commit, in a file of its own, where it is not the one that is there now.
+---@return string? path
+local function committedBaseline()
+	local pipe = io.popen(string.format('git -C "%s" show HEAD:scripts/data/baseline.lua 2>%s', ctx.root, package.config:sub(1, 1) == "\\" and "NUL" or "/dev/null"))
+	local text = pipe and pipe:read("*a") or ""
+	if pipe then
+		pipe:close()
+	end
+	local now = shim.readfile(opts.baselinePath)
+	if text == "" or not now or text:gsub("\r\n", "\n") == now:gsub("\r\n", "\n") then
+		return nil
+	end
+	local path = os.tmpname()
+	local file = io.open(path, "wb")
+	if not file then
+		return nil
+	end
+	file:write(text)
+	file:close()
+	return path
 end
 
 -- the details of the flights that were asked for
@@ -268,6 +288,10 @@ if opts.speeds then
 end
 if opts.coverage then
 	printCoverage(analyses)
+	shown = shown + 1
+end
+if opts.mapChanges then
+	print(table.concat(mapChanges(analyses), "\n"))
 	shown = shown + 1
 end
 if opts.checkpoints then
@@ -320,11 +344,22 @@ if opts.routine then
 	-- what is done by hand after flying, in the order it is done
 	print("\nAgainst the baseline")
 	local ok, fresh = checkBaseline(analyses, opts)
+	-- each check allows a flight a little, which adds up over the checks since the last commit: against the baseline of that commit it does not
+	local committed = ok and committedBaseline()
+	if committed then
+		print("\nAgainst the baseline of the last commit")
+		local kept = opts.baselinePath
+		opts.baselinePath = committed
+		ok = checkBaseline(analyses, opts)
+		opts.baselinePath = kept
+		os.remove(committed)
+	end
 	if ok then
 		opts.updateBaseline = true
 		checkBaseline(analyses, opts)
 	end
-	local gaps = audit(analyses, opts, scriptPath, true)
+	audit(analyses, opts, scriptPath, true)
+	print("\n  all of it is made again at once there, which can come out another way than one fit on its own does: --audit alone tells which of it holds up (it takes half an hour)")
 
 	print("\nSummary")
 	printf("  %d flight%s not in the baseline before, %d change%s written\n", #fresh, #fresh == 1 and "" or "s", written, written == 1 and "" or "s")
@@ -334,9 +369,9 @@ if opts.routine then
 		end
 	end
 	print(ok and "  no flight is further off than it was, and the baseline is what the simulation does now" or "  THE BASELINE IS NOT UPDATED: something is further off than it was, see the lines with worse above")
-	printTodo(analyses, suggested, gaps)
+	printTodo(analyses, suggested)
 elseif not opts.prune then
-	printTodo(analyses, suggested, {})
+	printTodo(analyses, suggested)
 end
 
 if shown == 0 then
