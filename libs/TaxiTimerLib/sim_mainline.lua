@@ -1,4 +1,4 @@
-local MAJOR, MINOR = "TaxiTimerLib-1.0", 1
+local MAJOR, MINOR = "TaxiTimerLib-1.0", 2
 local lib = LibStub(MAJOR, true)
 if not lib then return end
 
@@ -489,8 +489,22 @@ sim.AREA_SPACING = {
 	[2175] = { { 80, 15 }, { 100, 35 } }, -- Zaralek Cavern
 }
 
+-- Networks that are flown by speeds of their own, by the network (`taxinetworks` in the db file: taxi nodes no path leads from to the rest of their continent).
+-- A flight from a taxi node of a network that has a speed here goes by these three tables in place of `AREA_SPEEDS`, `AREA_RAMPS` and `AREA_SPACING`, each is like the one it stands in for.
+sim.NETWORK_SPEEDS = {
+	[1838] = 50, -- Thorim's Peak
+}
+
+---@type table<number, TaxiTimerLib-1.0_TaxiAreaRamp>
+sim.NETWORK_RAMPS = {
+}
+
+---@type table<number, number[][]>
+sim.NETWORK_SPACING = {
+}
+
 -- Paths that change the flight speed as they pass their points, as `[pathId] = { [point index] = speed }`. The speed is flown from that point until a later point of the path changes it.
--- These speeds are not part of the client data, so they come from recorded flights. The first point of a path must have a speed.
+-- These speeds are not part of the client data, so they come from recorded flights. Up to the first point with a speed the path is flown as one without any.
 sim.PATH_SPEEDS = {
 	[316] = { [1] = 30 }, -- Nighthaven, Moonglade > Thunder Bluff, Mulgore
 	[4222] = { [1] = 40 }, -- Redemption Rise, Talador > Fort Wrynn (Alliance), Talador
@@ -636,10 +650,6 @@ sim.PATH_RAMPS = {
 	[5551] = { landing = { 30 } }, -- Lorna's Watch, Stormheim > Ironhorn Enclave, Highmountain
 	[5569] = { takeoff = { 15, 30 }, landing = { 30 } }, -- Sylvan Falls, Highmountain > Trueshot Lodge, Highmountain
 	[5573] = { landing = { 40, 30 } }, -- Sylvan Falls, Highmountain > Felbane Camp, Highmountain
-	[5715] = { takeoff = {} }, -- Trueshot Lodge > The Dreamgrove
-	[5716] = { takeoff = {} }, -- The Dreamgrove > Trueshot Lodge
-	[5723] = { takeoff = {} }, -- Trueshot Lodge > Eastern Highmountain
-	[5724] = { takeoff = {} }, -- Eastern Highmountain > Trueshot Lodge
 	[5737] = { takeoff = { 15, 30, 40 }, landing = { 30 } }, -- Dalaran > Shackle's Den, Azsuna
 	[5820] = { takeoff = { 15, 30, 40 }, landing = { 40, 30, 20 } }, -- Lorna's Watch, Stormheim > Hafr Fjall, Stormheim
 	[5821] = { landing = { 40, 30 } }, -- Hafr Fjall, Stormheim > Lorna's Watch, Stormheim

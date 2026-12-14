@@ -1,6 +1,6 @@
 -- Compares what was flown to what the sim file of a game has, and says what to change in it.
 -- The estimates are made by the simulation of the addon itself, with the tables of the sim file changed for a moment to see what they would be with other speeds.
--- The parts of the suggestions are in the `suggest` folder: what a taxi map is flown at is here, and its ramps, the speeds by how close the points are, the speeds of the taxi nodes and of the paths, and the way taxi nodes are flown past are there.
+-- The parts of the suggestions are in the `suggest` folder: what a taxi map or a network is flown at is here, and its ramps, the speeds by how close the points are, the speeds of the taxi nodes and of the paths, what a path leaves the rest of a flight at, the way taxi nodes are flown past, what is written together or left out (`settle.lua`) and the entries the flights do not need (`prune.lua`) are there.
 
 ---What was suggested for the sim file of a game.
 ---@class SuggestedChanges
@@ -33,32 +33,63 @@ return function(ctx)
 	local findTransit = dofile(ctx.dir .. "/src/analysis/transit.lua")
 	local override = common.override
 
-	-- the flights by taxi map, and what speeds they were flown at
+	local NETWORK_MIN_SECONDS = 1 -- seconds the flights of a network are to be closer on average with entries of its own than with those of its taxi map
+	local NETWORK_MIN_ROUTES = 2 -- routes of a network that have to be recorded for what they show to be what the rest of the network is flown by
+
+	---@class SuggestGroup
+	---@field map number The taxi map.
+	---@field network? number The network, where the flights are looked at as those of a network and not of the taxi map.
+	---@field flights FlightAnalysis[]
+	---@field time table<number, number> The seconds flown at each speed.
+
+	-- The flights by taxi map, and what speeds they were flown at. The flights of a network are apart from those of its taxi map once enough of its routes
+	-- are recorded: it is flown by its own rules, so they tell how the routes of it that are not recorded are flown where the taxi map does not.
 	---@param analyses FlightAnalysis[]
-	---@return table<number, { flights: FlightAnalysis[], time: table<number, number> }> maps
-	---@return number[] mapOrder
+	---@return SuggestGroup[] groups The taxi maps, then the networks.
 	local function groupByMap(analyses)
-		local maps, mapOrder = {}, {}
+		local lib = analyses[1].lib
+		local routes, count = {}, {} ---@type table<string, boolean>, table<number, number>
+		local usable = {} ---@type { a: FlightAnalysis, network?: number }[]
 		for _, a in ipairs(analyses) do
 			if not a.incomplete and #a.track >= 2 and a.record.area then
-				local map = a.record.area
-				if not maps[map] then
-					maps[map] = { flights = {}, time = {} }
-					mapOrder[#mapOrder + 1] = map
-				end
-				local info = maps[map]
-				info.flights[#info.flights + 1] = a
-				for j = 2, #a.track do
-					local step = a.steps[j]
-					if step.kind == "move" then
-						local speed = a:roundSpeed(step.speed)
-						info.time[speed] = (info.time[speed] or 0) + step.dt
-					end
+				local route = a.record.route
+				local network = type(route) == "table" and lib.GetIsolatedNetwork(route[1]) or nil
+				usable[#usable + 1] = { a = a, network = network }
+				local flown = network and concat(route, ",")
+				if network and flown and not routes[flown] then
+					routes[flown] = true
+					count[network] = (count[network] or 0) + 1
 				end
 			end
 		end
-		table.sort(mapOrder)
-		return maps, mapOrder
+		local byKey, groups = {}, {} ---@type table<string, SuggestGroup>, SuggestGroup[]
+		for _, flight in ipairs(usable) do
+			local a = flight.a
+			-- a network that has a speed is flown by its own entries whatever is recorded of it, so its flights are never those of the taxi map
+			local network = flight.network and (count[flight.network] >= NETWORK_MIN_ROUTES or lib.Sim.NETWORK_SPEEDS[flight.network]) and flight.network or nil
+			local key = network and ("network " .. network) or tostring(a.record.area)
+			local info = byKey[key]
+			if not info then
+				info = { map = a.record.area, network = network, flights = {}, time = {} }
+				byKey[key] = info
+				groups[#groups + 1] = info
+			end
+			info.flights[#info.flights + 1] = a
+			for j = 2, #a.track do
+				local step = a.steps[j]
+				if step.kind == "move" then
+					local speed = a:roundSpeed(step.speed)
+					info.time[speed] = (info.time[speed] or 0) + step.dt
+				end
+			end
+		end
+		table.sort(groups, function(x, y)
+			if (x.network == nil) ~= (y.network == nil) then
+				return x.network == nil
+			end
+			return (x.network or x.map) < (y.network or y.map)
+		end)
+		return groups
 	end
 
 	-- the speed most of the time was flown at is the speed of the taxi map
@@ -75,22 +106,44 @@ return function(ctx)
 		return cruise
 	end
 
+	-- what is looked at for the flights of a taxi map or a network
+	---@param lib TaxiTimerLib-1.0
+	---@param group SuggestGroup
+	---@param transit table<number, number>
+	---@param default number
+	---@return SuggestMap
+	local function newMap(lib, group, transit, default)
+		local network = group.network
+		local names = network and { speeds = "NETWORK_SPEEDS", ramps = "NETWORK_RAMPS", spacing = "NETWORK_SPACING" } or { speeds = "AREA_SPEEDS", ramps = "AREA_RAMPS", spacing = "AREA_SPACING" }
+		---@type SuggestSim
+		local sim = { names = names, speeds = lib.Sim[names.speeds], ramps = lib.Sim[names.ramps], spacing = lib.Sim[names.spacing], nodes = lib.Sim.NODE_SPEEDS, paths = lib.Sim.PATH_SPEEDS, pathRamps = lib.Sim.PATH_RAMPS }
+		---@type SuggestMap
+		return {
+			lib = lib, sim = sim, scale = lib.TAXI_SPEED_SCALE, transit = transit, map = group.map, key = network or group.map, network = network ~= nil,
+			label = network and format("the network of %s", group.flights[1].data.nodeName(network)) or format("taxi map %d", group.map),
+			comment = network and " -- " .. group.flights[1].data.nodeName(network) or "",
+			flights = group.flights, cruise = findCruise(group.time, default), tried = {}, out = {}, restores = {}, odd = 0, average = 0, worst = 0,
+		}
+	end
+
 	-- if the speed of the taxi map is what the flights were flown at
 	---@param m SuggestMap
 	---@param default number The speed of a taxi map that has no entry.
 	local function suggestSpeed(m, default)
-		local lib, map, out = m.lib, m.map, m.out
-		local now = m.sim.speeds[map] or default
-		if m.cruise == now then
+		local lib, map, out = m.lib, m.key, m.out
+		local name = m.sim.names.speeds
+		-- a network goes by the speed of its taxi map until it has one, which it always gets: that is what makes the library fly it by its own entries
+		local now = m.sim.speeds[map] or m.network and (lib.Sim.AREA_SPEEDS[m.map] or default) or default
+		if m.cruise == now and (m.sim.speeds[map] or not m.network) then
 			return
 		end
-		out[#out + 1] = format("  speed: flown at %d, the sim file uses %d (%s)", m.cruise, now, m.sim.speeds[map] and "its entry in AREA_SPEEDS is wrong" or "it has no entry in AREA_SPEEDS")
-		if m.cruise == default then
-			out[#out + 1] = format("    remove from AREA_SPEEDS:    [%d] = ...", map)
-			m.restores[#m.restores + 1] = override(lib.Sim, "AREA_SPEEDS", map, nil)
+		out[#out + 1] = format("  speed: flown at %d, the sim file uses %d (%s)", m.cruise, now, m.sim.speeds[map] and format("its entry in %s is wrong", name) or format("it has no entry in %s", name))
+		if m.cruise == default and not m.network then
+			out[#out + 1] = format("    remove from %s:    [%d] = ...", name, map)
+			m.restores[#m.restores + 1] = override(lib.Sim, name, map, nil)
 		else
-			out[#out + 1] = format("    %s AREA_SPEEDS:    [%d] = %d,%s", m.sim.speeds[map] and "change in" or "add to", map, m.cruise, #m.flights < 2 and (" -- (" .. common.THIN .. ")") or "")
-			m.restores[#m.restores + 1] = override(lib.Sim, "AREA_SPEEDS", map, m.cruise)
+			out[#out + 1] = format("    %s %s:    [%d] = %d,%s%s", m.sim.speeds[map] and "change in" or "add to", name, map, m.cruise, m.comment, #m.flights < 2 and (" -- (" .. common.THIN .. ")") or "")
+			m.restores[#m.restores + 1] = override(lib.Sim, name, map, m.cruise)
 		end
 	end
 
@@ -98,7 +151,7 @@ return function(ctx)
 	---@param m SuggestMap
 	local function suggestDistanceScale(m)
 		local lib, map, out = m.lib, m.map, m.out
-		local blind = #m.flights >= DISTANCE_SCALE_MIN_FLIGHTS
+		local blind = not m.network and #m.flights >= DISTANCE_SCALE_MIN_FLIGHTS
 		for _, a in ipairs(m.flights) do
 			blind = blind and a.noPosition
 		end
@@ -128,12 +181,30 @@ return function(ctx)
 	---@param default number
 	---@param pathState SuggestPaths
 	local function suggestMap(m, default, pathState)
+		local name, key = m.sim.names.speeds, m.key
+		local new = m.network and m.sim.speeds[key] == nil
 		suggestSpeed(m, default)
 		suggestDistanceScale(m)
 		local tried, takeoffs, landings = ramps.observe(m)
 		m.tried = tried
 		ramps.suggest(m, takeoffs, landings)
 		spacing.suggest(m)
+		if new then
+			-- a network only gets entries of its own if its flights are closer with them than with those of its taxi map, which it is flown by without a speed
+			local own = common.modelError(m.lib, m.map, tried)
+			local restore = override(m.lib.Sim, name, key, nil)
+			local ofMap = common.modelError(m.lib, m.map, tried)
+			restore()
+			if own > ofMap - NETWORK_MIN_SECONDS then
+				for k = #m.restores, 1, -1 do
+					m.restores[k]()
+					m.restores[k] = nil
+				end
+				for k = #m.out, 1, -1 do
+					m.out[k] = nil
+				end
+			end
+		end
 		suggestNodeSpeeds(m)
 		suggestShares(m)
 		paths.suggest(m, pathState)
@@ -148,24 +219,13 @@ return function(ctx)
 		local suggestions = {} ---@type string[]
 		printf("\nEntries to take out of %s\n", simFile)
 		local lib = analyses[1].lib
-		local maps, mapOrder = groupByMap(analyses)
+		local groups = groupByMap(analyses)
 		local transit = findTransit(analyses)
 		local state = prune.new()
 		local default = util.round(lib.TAXI_SPEED_FALLBACK / lib.TAXI_SPEED_SCALE / 5) * 5
-		---@type SuggestSim
-		local sim = {
-			speeds = lib.Sim.AREA_SPEEDS,
-			ramps = lib.Sim.AREA_RAMPS,
-			spacing = lib.Sim.AREA_SPACING,
-			nodes = lib.Sim.NODE_SPEEDS,
-			paths = lib.Sim.PATH_SPEEDS,
-			pathRamps = lib.Sim.PATH_RAMPS,
-		}
-		for _, map in ipairs(mapOrder) do
-			if not pruneMap or pruneMap == map then
-				local info = maps[map]
-				---@type SuggestMap
-				local m = { lib = lib, sim = sim, scale = lib.TAXI_SPEED_SCALE, transit = transit, map = map, flights = info.flights, cruise = findCruise(info.time, default), tried = {}, out = {}, restores = {}, odd = 0, average = 0, worst = 0 }
+		for _, group in ipairs(groups) do
+			if not pruneMap or pruneMap == group.map then
+				local m = newMap(lib, group, transit, default)
 				m.tried = ramps.observe(m)
 				prune.map(m, state)
 			end
@@ -192,9 +252,8 @@ return function(ctx)
 		local suggestions = {} ---@type string[]
 		printf("\nSuggested changes to %s\n", simFile)
 		local lib = analyses[1].lib
-		local scale = lib.TAXI_SPEED_SCALE
-		local default = util.round(lib.TAXI_SPEED_FALLBACK / scale / 5) * 5
-		local maps, mapOrder = groupByMap(analyses)
+		local default = util.round(lib.TAXI_SPEED_FALLBACK / lib.TAXI_SPEED_SCALE / 5) * 5
+		local groups = groupByMap(analyses)
 		local transit = findTransit(analyses)
 		local changes = 0
 		local odd = {} ---@type string[]
@@ -203,31 +262,19 @@ return function(ctx)
 		pathState.flownAtEnds = function(from, to)
 			return joins.flownAtEnds(lib, analyses, from, to)
 		end
-		---@type SuggestSim
-		local sim = {
-			speeds = lib.Sim.AREA_SPEEDS,
-			ramps = lib.Sim.AREA_RAMPS,
-			spacing = lib.Sim.AREA_SPACING,
-			nodes = lib.Sim.NODE_SPEEDS,
-			paths = lib.Sim.PATH_SPEEDS,
-			pathRamps = lib.Sim.PATH_RAMPS,
-		}
-
-		for _, map in ipairs(mapOrder) do
-			local info = maps[map]
-			---@type SuggestMap
-			local m = { lib = lib, sim = sim, scale = scale, transit = transit, map = map, flights = info.flights, cruise = findCruise(info.time, default), tried = {}, out = {}, restores = {}, odd = 0, average = 0, worst = 0 }
+		for _, group in ipairs(groups) do
+			local m = newMap(lib, group, transit, default)
 			suggestMap(m, default, pathState)
 			tried[#tried + 1] = m
 			if #m.out > 0 then
 				changes = changes + 1
-				printf("\n  taxi map %d (%d flights, mostly flown at %d)\n", map, #m.flights, m.cruise)
+				printf("\n  %s (%d flights, mostly flown at %d)\n", m.label, #m.flights, m.cruise)
 				print("  " .. concat(m.out, "\n  "))
 				for _, line in ipairs(m.out) do
 					suggestions[#suggestions + 1] = line
 				end
 			else
-				printf("\n  taxi map %d (%d flights, mostly flown at %d, off by %.1f sec on average and %.1f at worst): nothing to change\n", map, #m.flights, m.cruise, m.average, m.worst)
+				printf("\n  %s (%d flights, mostly flown at %d, off by %.1f sec on average and %.1f at worst): nothing to change\n", m.label, #m.flights, m.cruise, m.average, m.worst)
 			end
 		end
 
@@ -249,7 +296,7 @@ return function(ctx)
 				m.odd = m.odd + (seconds >= common.ODD_SECONDS and 1 or 0)
 			end
 			if m.odd > 0 then
-				odd[#odd + 1] = format("taxi map %d has %d flight%s %d sec or more off", m.map, m.odd, m.odd == 1 and "" or "s", common.ODD_SECONDS)
+				odd[#odd + 1] = format("%s has %d flight%s %d sec or more off", m.label, m.odd, m.odd == 1 and "" or "s", common.ODD_SECONDS)
 			end
 		end
 		if #joinLines > 0 then

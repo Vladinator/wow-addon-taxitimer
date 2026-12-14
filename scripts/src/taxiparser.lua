@@ -119,14 +119,89 @@ function NODE_RULES.default(flags, mountHorde, mountAlliance)
 	}
 end
 
+local NETWORK_MIN_NODES = 3 -- taxi nodes the map shows that a network of its own has at the least
+
+-- The taxi nodes that are a network of their own: no path leads from them to the other taxi nodes of their continent, which are more (the Great Eagles of the hunters
+-- on the Broken Isles, the ferries of Kul Tiras). Such a network is flown by its own rules, so the db file lists them (`taxinetworks`) for the library to keep the speeds of their flights apart from those of the taxi map they are on.
+-- The taxi nodes of the one faction are not a network beside those of the other, so the larger one has to be for a faction the network is for.
+---@param nodes CsvTable
+---@param paths CsvTable
+---@param shown table<number, { alliance: boolean, horde: boolean }> The taxi nodes the map shows, with who it shows them for.
+---@return { id: number, nodes: number[], name: string }[] networks The taxi nodes of each, which is called by the lowest of them that the map shows and named after it and its map (the `ContinentID` of the csv file, an id of `map.db2`).
+local function findNetworks(nodes, paths, shown)
+	local continent, linked, name = {}, {}, {} ---@type table<number, number>, table<number, number[]>, table<number, string>
+	local ids = {} ---@type number[]
+	for i, row in ipairs(nodes.rows) do
+		ids[i] = toInt(row[nodes.columns.ID])
+		continent[ids[i]] = toInt(row[nodes.columns.ContinentID])
+		linked[ids[i]] = {}
+		name[ids[i]] = row[nodes.columns.Name_lang] or "?"
+	end
+	for _, row in ipairs(paths.rows) do
+		local from, to = toInt(row[paths.columns.FromTaxiNode]), toInt(row[paths.columns.ToTaxiNode])
+		if linked[from] and linked[to] then
+			table.insert(linked[from], to)
+			table.insert(linked[to], from)
+		end
+	end
+	table.sort(ids)
+	-- the taxi nodes that paths lead between, with the taxi nodes the map shows of each on the continent most of those are on
+	---@type { nodes: number[], lowest: number, count: number, continent: number, alliance: boolean, horde: boolean }[]
+	local groups = {}
+	local seen = {} ---@type table<number, boolean>
+	for _, id in ipairs(ids) do
+		if not seen[id] then
+			seen[id] = true
+			local group = { nodes = { id }, lowest = 0, count = 0, continent = 0, alliance = false, horde = false }
+			local onContinent, most = {}, 0 ---@type table<number, number>, number
+			local at = 1
+			while group.nodes[at] do
+				local node = group.nodes[at]
+				at = at + 1
+				if shown[node] then
+					group.count = group.count + 1
+					group.alliance, group.horde = group.alliance or shown[node].alliance, group.horde or shown[node].horde
+					group.lowest = group.lowest == 0 and node or math.min(group.lowest, node)
+					onContinent[continent[node]] = (onContinent[continent[node]] or 0) + 1
+					if onContinent[continent[node]] > most then
+						most, group.continent = onContinent[continent[node]], continent[node]
+					end
+				end
+				for _, other in ipairs(linked[node]) do
+					if not seen[other] then
+						seen[other] = true
+						group.nodes[#group.nodes + 1] = other
+					end
+				end
+			end
+			groups[#groups + 1] = group
+		end
+	end
+	local networks = {} ---@type { id: number, nodes: number[], name: string }[]
+	for _, group in ipairs(groups) do
+		local beside = false
+		for _, other in ipairs(groups) do
+			beside = beside or (other.continent == group.continent and other.count > group.count and ((other.alliance and group.alliance) or (other.horde and group.horde)))
+		end
+		if beside and group.count >= NETWORK_MIN_NODES then
+			table.sort(group.nodes)
+			networks[#networks + 1] = { id = group.lowest, nodes = group.nodes, name = format("%s (map %d)", name[group.lowest], group.continent) }
+		end
+	end
+	table.sort(networks, function(a, b) return a.id < b.id end)
+	return networks
+end
+
 ---The taxi nodes as they are written to the db file: the id and the `NODE_FLAGS` of each.
 ---@param nodes CsvTable
 ---@param client string
 ---@return CsvTable
+---@return table<number, { alliance: boolean, horde: boolean }> shown The taxi nodes the map shows, with who it shows them for.
 local function deriveNodes(nodes, client)
 	local rule = NODE_RULES[client] or NODE_RULES.default
 	local c = nodes.columns
 	local rows = {} ---@type string[][]
+	local shown = {} ---@type table<number, { alliance: boolean, horde: boolean }>
 	for _, row in ipairs(nodes.rows) do
 		local node = rule(toInt(row[c.Flags]), toInt(row[c.MountCreatureID_0]), toInt(row[c.MountCreatureID_1]))
 		local derived = 0
@@ -135,9 +210,12 @@ local function deriveNodes(nodes, client)
 				derived = derived + flag[2]
 			end
 		end
+		if not node.HIDDEN then
+			shown[toInt(row[c.ID])] = { alliance = node.ALLIANCE, horde = node.HORDE }
+		end
 		rows[#rows + 1] = { tostring(toInt(row[c.ID])), tostring(derived) }
 	end
-	return { headers = { "ID", "Flags" }, rows = rows, columns = { ID = 1, Flags = 2 } }
+	return { headers = { "ID", "Flags" }, rows = rows, columns = { ID = 1, Flags = 2 } }, shown
 end
 
 ---The value of a field as it is written in lua, numbers as they are and the rest in quotes.
@@ -147,8 +225,9 @@ local function luaValue(value)
 	if value == "" then
 		return nil
 	end
-	if value:match("^%-?[%d%.,]+$") then
-		return (value:gsub(",", "."))
+	local number = value:gsub(",", ".")
+	if tonumber(number) and number:match("^%-?[%d%.]+[eE]?[%-+]?%d*$") then
+		return number
 	end
 	return '"' .. value:gsub('"', '\\"') .. '"'
 end
@@ -281,10 +360,15 @@ function Parser:write(outfile, libMinor)
 	io.write(format("Writing lua file for %s...\n", self.client))
 
 	local items = {} ---@type table<string, string[]>
+	local networks = {} ---@type string[]
 	for _, name in ipairs(FILES) do
 		local data = self.db[name]
 		if data and name == "taxinodes" then
-			data = deriveNodes(data, self.client)
+			local shown
+			data, shown = deriveNodes(data, self.client)
+			for _, network in ipairs(self.db.taxipath and findNetworks(self.db.taxinodes, self.db.taxipath, shown) or {}) do
+				networks[#networks + 1] = format("\t[%d] = {%s}, -- %s", network.id, concat(network.nodes, ","), network.name)
+			end
 		end
 		if data then
 			local selected = FIELDS[name]
@@ -314,6 +398,8 @@ function Parser:write(outfile, libMinor)
 			end
 		end
 	end
+
+	lua[#lua + 1] = "\r\n-- The taxi nodes of each isolated network.\r\n---@type table<number, number[]>\r\ndb.taxinetworks = {" .. (#networks > 0 and "\r\n" .. concat(networks, "\r\n") .. "\r\n" or "") .. "}"
 
 	local file = assert(io.open(outfile, "wb"))
 	file:write(concat(lua, "\r\n"), "\r\n\r\n---@diagnostic expect-next-line: deprecated\r\nlib.SetDatabase(db, MINOR)\r\n")

@@ -400,8 +400,7 @@ return function(ctx, common)
 		end
 		---@cast ramp TaxiTimerLib-1.0_PathRamp
 		local merged = { takeoff = ramp.takeoff, landing = ramp.landing } ---@type TaxiTimerLib-1.0_PathRamp
-		local area = f.a.record.area
-		local ofMap = area and f.a.lib.Sim.AREA_RAMPS[area] or nil
+		local ofMap = common.rampOf(f.a)
 		-- a speed the path sets is flown in place of the ones of the taxi map as it is, so there is no empty list to give it
 		if f.takesOff and split.takeoffDone then
 			merged.takeoff = rampFor(split.takeoff, not split.set[split.from] and ofMap and ofMap.takeoff or nil)
@@ -487,7 +486,7 @@ return function(ctx, common)
 	---@return boolean
 	local function sameRamps(m, path, split, takesOff, lands, baseline)
 		local ramp = m.sim.pathRamps[path]
-		local ofMap = m.lib.Sim.AREA_RAMPS[m.map]
+		local ofMap = common.rampOfMap(m)
 		-- a speed the path sets is flown in place of the ones of the taxi map, so there is no empty list for it then
 		if takesOff and split.takeoffDone and not sameRamp(ramp and ramp.takeoff, rampFor(split.takeoff, not split.set[split.from] and ofMap and ofMap.takeoff or nil)) then
 			return false
@@ -512,7 +511,6 @@ return function(ctx, common)
 	---@param confirmed table<number, boolean>
 	---@param baseline number The speed the taxi map is flown at in the estimate of the flight.
 	local function suggestPath(m, state, a, path, flown, stretches, runs, runOf, confirmed, baseline)
-		local lib = m.lib
 		local observed, predicted, seenYards, totalYards = totals(stretches, m.scale)
 		local seen = totalYards == 0 or seenYards >= totalYards * PATH_MIN_SEEN
 		if not seen then
@@ -550,7 +548,7 @@ return function(ctx, common)
 			state.ends[path] = { flight = a, spread = spread, cruise = baseline, first = flown.first, last = flown.last, count = count }
 		end
 		-- also where it was flown at the speed of the taxi map from the start or to the end and the taxi map has speeds for that
-		local ofMap = lib.Sim.AREA_RAMPS[m.map]
+		local ofMap = common.rampOfMap(m)
 		local rampsMatter = split ~= nil and (ramp ~= nil
 			or (split.takeoffDone and rampFor(split.takeoff, ofMap and ofMap.takeoff) ~= nil)
 			or (split.landingDone and rampFor(split.landing, ofMap and ofMap.landing) ~= nil))
@@ -671,7 +669,7 @@ return function(ctx, common)
 			return
 		end
 		local lib = m.lib
-		local ofMap = lib.Sim.AREA_RAMPS[m.map]
+		local ofMap = common.rampOfMap(m)
 		---@param speeds? table<number, number>
 		---@param ramp? TaxiTimerLib-1.0_PathRamp
 		---@return number seconds

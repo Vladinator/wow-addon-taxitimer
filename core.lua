@@ -2256,18 +2256,16 @@ local GPS do
 
 	GPS = {}
 
-	-- Returns the speed we fly at, but never less than the taxi map is flown at as it is lower while taking off and landing.
+	-- Returns the speed we fly at, but never less than the flight is flown at (the speed of its taxi map, network or taxi node) as it is lower while taking off and landing.
 	---@param areaID? number
-	---@param speedModifier? number
+	---@param info TaxiTimerLib-1.0_FlightInfo
 	---@return number
-	local function GetLiveSpeed(areaID, speedModifier)
-		local speed = TTL.Speed(areaID) * (speedModifier or 1)
-
+	local function GetLiveSpeed(areaID, info)
 		if not areaID then
-			return speed
+			return info.areaSpeed
 		end
 
-		return max(GetUnitSpeed("player"), speed)
+		return max(GetUnitSpeed("player"), info.areaSpeed)
 	end
 
 	---@param areaID? number
@@ -2412,7 +2410,7 @@ local GPS do
 		Visualization:Takeoff()
 		local now = GetTime()
 		self.lastOnTaxi = now
-		local speed = GetLiveSpeed(self.areaID, self.info.speedModifier)
+		local speed = GetLiveSpeed(self.areaID, self.info)
 		local x, y, z, mapID = UnitPosition("player")
 		if self.lastTick then
 			local step, flat = self:Step(x, y, mapID)

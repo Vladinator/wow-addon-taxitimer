@@ -1,4 +1,4 @@
--- If flying slower where the points are close to each other brings the estimates closer to how long the flights took, as `AREA_SPACING`.
+-- If flying slower where the points are close to each other brings the estimates closer to how long the flights took, as `AREA_SPACING` (`NETWORK_SPACING` for the flights of a network).
 
 ---The speeds by the length of a stretch as `{ yards, speed }` in rising order.
 ---@alias SuggestSpacing number[][]
@@ -33,16 +33,18 @@ return function(_, common)
 	-- the speeds by the length of the stretches that bring the estimates of the flights closest to how long they took
 	---@param lib TaxiTimerLib-1.0
 	---@param area number
+	---@param name SuggestTable The table the speeds are tried in.
+	---@param key number The taxi map or the network they are for.
 	---@param flights SuggestFlight[]
 	---@param cruise number
 	---@return SuggestSpacing
-	local function fitSpacing(lib, area, flights, cruise)
+	local function fitSpacing(lib, area, name, key, flights, cruise)
 		local speeds = {}
 		for i = 1, #SPACING_YARDS do
 			speeds[i] = cruise
 		end
 		local function cost(candidate)
-			local restore = override(lib.Sim, "AREA_SPACING", area, spacingFromSpeeds(candidate, cruise))
+			local restore = override(lib.Sim, name, key, spacingFromSpeeds(candidate, cruise))
 			local average, worst = modelError(lib, area, flights)
 			restore()
 			return average + 0.15 * worst
@@ -97,24 +99,25 @@ return function(_, common)
 
 	---@param m SuggestMap
 	function spacing.suggest(m)
-		local lib, map, out = m.lib, m.map, m.out
+		local lib, map, key, out = m.lib, m.map, m.key, m.out
+		local name = m.sim.names.spacing
 		local average, worst = modelError(lib, map, m.tried)
 		m.average, m.worst = average, worst
 		if #m.tried < SPACING_MIN_FLIGHTS then
 			return
 		end
-		local fitted = fitSpacing(lib, map, m.tried, max(m.cruise, 10))
-		local restore = override(lib.Sim, "AREA_SPACING", map, fitted)
+		local fitted = fitSpacing(lib, map, name, key, m.tried, max(m.cruise, 10))
+		local restore = override(lib.Sim, name, key, fitted)
 		local fittedAverage, fittedWorst = modelError(lib, map, m.tried)
 		restore()
-		if not sameSpacing(fitted, m.sim.spacing[map] or {}) and fittedAverage <= average - SPACING_MIN_SECONDS then
+		if not sameSpacing(fitted, m.sim.spacing[key] or {}) and fittedAverage <= average - SPACING_MIN_SECONDS then
 			out[#out + 1] = format("  speeds by how close the points are: the %d flights are off by %.1f sec on average (%.1f at worst) with the sim file, and by %.1f sec (%.1f at worst) with these", #m.tried, average, worst, fittedAverage, fittedWorst)
 			if #fitted > 0 then
-				out[#out + 1] = format("    %s AREA_SPACING:    [%d] = { %s },", m.sim.spacing[map] and "change in" or "add to", map, spacingList(fitted))
+				out[#out + 1] = format("    %s %s:    [%d] = { %s },%s", m.sim.spacing[key] and "change in" or "add to", name, key, spacingList(fitted), m.comment)
 			else
-				out[#out + 1] = format("    remove from AREA_SPACING:    [%d] = ...", map)
+				out[#out + 1] = format("    remove from %s:    [%d] = ...", name, key)
 			end
-			m.restores[#m.restores + 1] = override(lib.Sim, "AREA_SPACING", map, #fitted > 0 and fitted or nil)
+			m.restores[#m.restores + 1] = override(lib.Sim, name, key, #fitted > 0 and fitted or nil)
 			m.average, m.worst = fittedAverage, fittedWorst
 		end
 	end

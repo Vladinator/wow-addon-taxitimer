@@ -298,12 +298,11 @@ return function(ctx)
 		local command = format('""%s" "%s" "--archive=%s" "--sim=%s" --only=%s --apply 2>&1"', arg[-1], scriptPath, opts.archivePath, copy, client)
 		local pipe = io.popen(command)
 		local output = pipe and pipe:read("*a") or ""
-		if pipe then
-			pipe:close()
-		end
+		local finished = pipe and pipe:close()
 		local made = shim.library(ctx.root, client, { sim = copy })
 		os.remove(copy)
-		if not made then
+		-- a copy the analysis did not finish on still loads, with nothing in it: that is not what the flights give
+		if not made or not finished then
 			warn("the analysis of the copy failed:\n%s", output:sub(-2000))
 			return
 		end
@@ -515,6 +514,7 @@ return function(ctx)
 				end
 			end
 		end
+		local failed = 0 -- the ones the analysis did not finish on, which says nothing about them
 		for at, j in ipairs(judged) do
 			-- some are started before the first of them is waited for, so they run at the same time
 			if not brief and at % AT_ONCE == 1 then
@@ -525,10 +525,12 @@ return function(ctx)
 			local run = runs[j]
 			if run then
 				run.pipe:read("*a")
-				run.pipe:close()
+				local done = run.pipe:close()
 				local again = shim.library(ctx.root, client, { sim = run.copy })
 				os.remove(run.copy)
-				if again then
+				if not again or not done then
+					failed = failed + 1
+				else
 					local keep = {} ---@type table<string, table>
 					for _, name in ipairs(TABLES) do
 						keep[name], sim[name] = sim[name], again.Sim[name]
@@ -572,6 +574,9 @@ return function(ctx)
 		list("unflown", "in the sim file, and no flight of the game flies it")
 		list("added", "not in the sim file, the analysis writes it from the flights")
 		printf("\n  fit by fit, the entries that differ and change the same paths taken together: %d fly the flights the same either way, %d more are made as good when taken out on their own, %d are closer with the sim file, %d with what the flights give, %d are not one or the other\n", #fitLines.same, #fitLines.alone, #fitLines.file, #fitLines.flights, #fitLines.mixed)
+		if failed > 0 then
+			warn("the analysis did not finish on %d of them taken out on their own, so they are listed as they were without that", failed)
+		end
 		for _, verdict in ipairs({ "file", "flights", "mixed" }) do
 			if #fitLines[verdict] > 0 and not brief then
 				printf("\n  %s (%d)\n%s\n", verdict == "file" and "closer with the sim file" or verdict == "flights" and "closer with what the flights give" or "not one or the other: closer for some flights and further off for others, or the paths and the whole flight do not agree", #fitLines[verdict], concat(fitLines[verdict], "\n"))

@@ -9,7 +9,7 @@ The games are the ones the library names (`FLAVOR` in `TaxiTimerLib.lua`: mainli
 Options:
 
 	--no-svg        only generate the db files
-	--out=FOLDER    write the files in this folder instead of the library folder (the db files) and the scripts folder (the svg folders)
+	--out=FOLDER    write the files in this folder instead of the library folder (the db files) and the data folder (the svg folders)
 
 Runs in Lua 5.1 and later.
 

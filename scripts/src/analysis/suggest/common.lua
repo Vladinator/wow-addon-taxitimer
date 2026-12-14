@@ -9,10 +9,11 @@
 ---@field seconds number How long the flight took, without the time spent loading.
 
 ---The tables of the simulation that are changed for a moment.
----@alias SuggestTable "AREA_SPEEDS"|"AREA_DISTANCE_SCALE"|"AREA_RAMPS"|"AREA_SPACING"|"NODE_SPEEDS"|"PATH_SHARES"|"NODE_JOINS"|"NODE_STOPS"|"NODE_STOP_OFFSETS"|"RETRACE_EXCEPTIONS"|"PATH_SPEEDS"|"PATH_RAMPS"
+---@alias SuggestTable "AREA_SPEEDS"|"AREA_DISTANCE_SCALE"|"AREA_RAMPS"|"AREA_SPACING"|"NETWORK_SPEEDS"|"NETWORK_RAMPS"|"NETWORK_SPACING"|"NODE_SPEEDS"|"PATH_SHARES"|"NODE_JOINS"|"NODE_STOPS"|"NODE_STOP_OFFSETS"|"RETRACE_EXCEPTIONS"|"PATH_SPEEDS"|"PATH_RAMPS"
 
 ---The tables of the simulation as they were when the suggestions began, the changes that are tried are in the entries of these.
 ---@class SuggestSim
+---@field names { speeds: SuggestTable, ramps: SuggestTable, spacing: SuggestTable } What the tables of the taxi maps are called, or those of the networks.
 ---@field speeds table<number, number>
 ---@field ramps table<number, TaxiTimerLib-1.0_TaxiAreaRamp>
 ---@field spacing table<number, number[][]>
@@ -27,6 +28,10 @@
 ---@field scale number
 ---@field transit table<number, number> The taxi nodes that flights only pass through, which are not places to fly from or to.
 ---@field map number The taxi map.
+---@field key number What the entries are for: the taxi map, or the isolated network where the flights are those of one (`lib.GetIsolatedNetwork`).
+---@field network boolean
+---@field label string What it is called in what is printed.
+---@field comment string What the lines of its entries end with: the name of a network, nothing for a taxi map.
 ---@field flights FlightAnalysis[] The flights on it.
 ---@field cruise number The speed most of the time was flown at.
 ---@field tried SuggestFlight[] The flights the speeds are tried on, filled in when they are observed.
@@ -80,6 +85,29 @@ return function(ctx)
 		end
 	end
 
+	-- The speeds after taking off and before landing a flight goes by where its paths have none: those of its network where the library flies it by them, else those of its taxi map.
+	---@param a FlightAnalysis
+	---@return TaxiTimerLib-1.0_TaxiAreaRamp?
+	function common.rampOf(a)
+		local sim, route, area = a.lib.Sim, a.record.route, a.record.area
+		local network = route and a.lib.GetIsolatedNetwork(route[1])
+		if network and sim.NETWORK_SPEEDS[network] then
+			return sim.NETWORK_RAMPS[network]
+		end
+		return area and sim.AREA_RAMPS[area] or nil
+	end
+
+	-- The same for the flights that are looked at together: a network without a speed is still flown by its taxi map.
+	---@param m SuggestMap
+	---@return TaxiTimerLib-1.0_TaxiAreaRamp?
+	function common.rampOfMap(m)
+		local sim = m.lib.Sim
+		if m.network and sim.NETWORK_SPEEDS[m.key] then
+			return sim.NETWORK_RAMPS[m.key]
+		end
+		return sim.AREA_RAMPS[m.map]
+	end
+
 	-- The seconds a flight is off by with the tables the simulation has now: path by path where it was seen flying them, as a flight that is too long on one path and too short on another is not right.
 	---@param lib TaxiTimerLib-1.0
 	---@param area number
@@ -128,28 +156,6 @@ return function(ctx)
 			errors[i] = offBy(lib, area, flight) or 0
 		end
 		return errors
-	end
-
-	-- how far the taxi nodes along the way are from when the flights were there, with the tables the simulation has now: the seconds in all for the ones the flights were near the point of the simulation at, and how many of them that is
-	---@param lib TaxiTimerLib-1.0
-	---@param area number
-	---@param flights SuggestFlight[]
-	---@return number seconds
-	---@return number reached
-	function common.checkpointsOff(lib, area, flights)
-		local seconds, reached = 0, 0
-		for _, flight in ipairs(flights) do
-			local info = lib.GetFlightInfoFromGeometry(flight.geometry, area, flight.analysis.record.speedModifier)
-			if info then
-				for _, fit in ipairs(flight.analysis:checkpointFits(info)) do
-					if fit.yards <= flight.analysis.far then
-						seconds = seconds + abs(fit.seconds)
-						reached = reached + 1
-					end
-				end
-			end
-		end
-		return seconds, reached
 	end
 
 	-- how many seconds the estimates of the flights are off by in all, with the tables the simulation has now

@@ -1,4 +1,4 @@
--- How the flights of a taxi map sped up after taking off and slowed down before landing, and the `AREA_RAMPS` for it.
+-- How the flights of a taxi map sped up after taking off and slowed down before landing, and the `AREA_RAMPS` for it (`NETWORK_RAMPS` for the flights of a network).
 
 local RAMP_MIN_SECONDS = 0.25 -- seconds the flights must get closer to their estimates on average before other speeds for taking off and landing are suggested
 
@@ -140,7 +140,8 @@ return function(ctx, common)
 	---@param takeoffs AnalysisGroups
 	---@param landings AnalysisGroups
 	function ramps.suggest(m, takeoffs, landings)
-		local lib, map, sim, out = m.lib, m.map, m.sim, m.out
+		local lib, map, sim, out = m.lib, m.key, m.sim, m.out
+		local name = sim.names.ramps
 		local ramp = sim.ramps[map] or { takeoff = {}, landing = {} }
 		-- taxi maps with speeds by the length of the stretches leave what is flown slower to those, their ramp is only what is the same on every flight
 		if sim.spacing[map] and #sim.spacing[map] > 0 then
@@ -155,9 +156,9 @@ return function(ctx, common)
 		local better = true
 		local candidate = { takeoff = parseSpeeds(takeoff), landing = parseSpeeds(landing) }
 		if sim.ramps[map] then
-			local currentError = modelError(lib, map, m.tried)
-			local restore = override(lib.Sim, "AREA_RAMPS", map, candidate)
-			local candidateError = modelError(lib, map, m.tried)
+			local currentError = modelError(lib, m.map, m.tried)
+			local restore = override(lib.Sim, name, map, candidate)
+			local candidateError = modelError(lib, m.map, m.tried)
 			restore()
 			better = candidateError < currentError - RAMP_MIN_SECONDS
 		end
@@ -167,9 +168,9 @@ return function(ctx, common)
 		out[#out + 1] = format("  speeds after taking off: %s, the sim file has %s", describeSeen(takeoffs, takeoff), speedList(ramp.takeoff))
 		out[#out + 1] = format("  speeds before landing: %s, the sim file has %s", describeSeen(landings, landing), speedList(ramp.landing))
 		if takeoff == "" and landing == "" then
-			out[#out + 1] = format("    remove from AREA_RAMPS:    [%d] = ...", map)
+			out[#out + 1] = format("    remove from %s:    [%d] = ...", name, map)
 		else
-			out[#out + 1] = format("    %s AREA_RAMPS:    [%d] = { takeoff = { %s }, landing = { %s } },", sim.ramps[map] and "change in" or "add to", map, takeoff, landing)
+			out[#out + 1] = format("    %s %s:    [%d] = { takeoff = { %s }, landing = { %s } },%s", sim.ramps[map] and "change in" or "add to", name, map, takeoff, landing, m.comment)
 		end
 		local takeoffCount, landingCount = #takeoffs.byKey[takeoff], #landings.byKey[landing]
 		local takeoffTotal, landingTotal = 0, 0
@@ -182,7 +183,7 @@ return function(ctx, common)
 		if takeoff == "" and landing == "" then
 			candidate = nil
 		end
-		m.restores[#m.restores + 1] = override(lib.Sim, "AREA_RAMPS", map, candidate)
+		m.restores[#m.restores + 1] = override(lib.Sim, name, map, candidate)
 	end
 
 	return ramps

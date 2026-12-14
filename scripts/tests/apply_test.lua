@@ -56,6 +56,16 @@ do
   check(before == after, "writing the same stop again leaves the file as it was")
 end
 
+-- two writes to the same table without the game being loaded again in between both stay: what is there is read from the file
+do
+  write(path)
+  local same = data()
+  apply(path, { "add to NODE_STOPS:    [1] = { [2] = { [3] = 4 } }, -- the first" }, same)
+  apply(path, { "add to NODE_STOPS:    [5] = { [6] = { [7] = 8 } }, -- the second" }, same)
+  local sim = dofile(path)
+  check(sim.NODE_STOPS[1] and sim.NODE_STOPS[1][2][3] == 4 and sim.NODE_STOPS[5] and sim.NODE_STOPS[5][6][7] == 8, "the first write is still there after the second")
+end
+
 os.remove(path)
 print(failures == 0 and "all good" or (failures .. " checks failed"))
 return failures

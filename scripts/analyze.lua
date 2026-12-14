@@ -46,8 +46,9 @@ Options:
 	--tolerance=S   the seconds a flight can get worse by for --check (default 1)
 	--baseline=FILE the file the baseline is kept in (default is `data/baseline.lua` next to this script)
 	--audit         make the entries of the sim files for single taxi nodes and paths again from the flights alone (in a copy, the sim files are not changed) and list the ones that differ, in place of the analysis. Each group of entries that differs is then taken out and made again on its own, with the rest of the sim file in place, which is what tells if it holds up (this takes half an hour). It lists what was written by hand, what the analysis no longer makes, and what the flights do not need, each with what its flights are off by with and without it
+	--todo-all      also list what is left that is about less than 3 sec, which is not listed otherwise
 	--mapchanges    list where the flights went from one map to another: if they were held up (a loading screen) or set down elsewhere there, and if the library flies or jumps it
-	--only=NAME     only look at the flights recorded on this game (mainline, forever, classic or vanilla)
+	--only=NAME     only look at the flights recorded on this game (mainline, forever, classic or vanilla): the baseline keeps what it has for the others and nothing is written to their sim files, not with --audit
 	--apply         write the suggested changes to the sim file, and analyze again until there is nothing left to change (the suggestions that need more flights are shown and left out)
 	--routine       all of what is done after flying, in one run: --apply, then the check against the baseline (which is updated when nothing is worse), the audit, a summary of the new flights, and the list of flights that would settle what is left with what the audit found
 	After the suggestions it lists the flights that would settle what is left, each a route that is not recorded yet (a recorded route flown again shows nothing new). With --apply the list is kept in `data/todo.lua`, and the next time it says what the new flights settled.
@@ -170,7 +171,8 @@ local function suggestChanges(analyses)
 				print("  not written, it needs more flights or a look: " .. line)
 			end
 			-- what is the same in the other games is written to them too
-			if not opts.simFile then
+			-- (not with --only: the flights of the other game are not looked at then, and they say what is its own)
+			if not opts.simFile and not opts.only then
 				written = written + mirrorChanges(changes.data.client, changes.simFile, lines, analyses)
 				if pass == 1 then
 					written = written + mirrorAll(changes.data.client, changes.simFile, analyses)
@@ -221,7 +223,7 @@ local function printTodo(analyses, suggested)
 		for _, item in ipairs(outdated(flights)) do
 			items[#items + 1] = item
 		end
-		todo.print(items, changes.data)
+		todo.print(items, changes.data, opts.todoAll)
 		if opts.apply and not opts.simFile then
 			todo.since(changes.data.client, items, flights)
 		end

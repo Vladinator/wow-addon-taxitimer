@@ -261,5 +261,19 @@ do
   os.remove(sim)
 end
 
+-- an isolated network two routes are recorded of gets entries of its own where its flights are closer with them than with those of its taxi map, one route is not enough to tell
+do
+  local flights = ROOT .. "scripts/tests/data/network_flights.lua"
+  local sim = simWithout({ "\t%[1838%] = [^\n]*\n" })
+  local out = analyze(flights, sim)
+  check(out:find("add to NETWORK_SPEEDS:    [1838] = 50, -- Thorim's Peak", 1, true) ~= nil, "the network gets a speed, which makes the library fly it by its own entries")
+  check(out:find("AREA_RAMPS", 1, true) == nil and out:find("add to PATH_RAMPS", 1, true) == nil, "and neither its taxi map nor its paths get what is of the network")
+  local one = archiveWithout(flights, { [2] = true, [3] = true, [4] = true })
+  out = analyze(one, sim)
+  check(out:find("NETWORK_SPEEDS", 1, true) == nil, "a network one route is recorded of is left to its taxi map")
+  os.remove(one)
+  os.remove(sim)
+end
+
 print(failures == 0 and "all good" or (failures .. " checks failed"))
 return failures

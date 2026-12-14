@@ -128,5 +128,36 @@ do
   sim.NODE_JOINS[6] = keep
 end
 
+-- every corner and stop of the sim files is at points its paths have: a path that lost points in another build of the game would leave one past its end
+for _, game in ipairs({ "mainline", "classic", "forever", "vanilla" }) do
+  local of = assert(shim.library(ROOT, game))
+  local function points(from, to)
+    local path = of.GetTaxiPathId(from, to)
+    local nodes = path and of.GetTaxiPathNodes(path)
+    return nodes and #nodes or 0
+  end
+  local bad = {}
+  for node, ofNode in pairs(of.Sim.NODE_JOINS) do
+    for from, ofFrom in pairs(ofNode) do
+      for to, join in pairs(type(ofFrom) == "table" and ofFrom or {}) do
+        local flown = pcall(of.GetFlightInfoFromGeometry, of.GetFlightGeometry({ { nodeID = from }, { nodeID = node }, { nodeID = to } }))
+        if not flown or join[1] > points(from, node) or join[2] > points(node, to) then
+          bad[#bad + 1] = string.format("NODE_JOINS [%d][%d][%d]", node, from, to)
+        end
+      end
+    end
+  end
+  for node, ofNode in pairs(of.Sim.NODE_STOPS) do
+    for from, ofFrom in pairs(ofNode) do
+      for to, point in pairs(type(ofFrom) == "table" and ofFrom or { [0] = ofFrom }) do
+        if point > points(from, node) + (to ~= 0 and points(node, to) or 0) then
+          bad[#bad + 1] = string.format("NODE_STOPS [%d][%d]", node, from)
+        end
+      end
+    end
+  end
+  check(#bad == 0, "the corners and stops of " .. game .. " are at points their paths have: " .. table.concat(bad, ", "))
+end
+
 print(failures == 0 and "all good" or (failures .. " checks failed"))
 return failures

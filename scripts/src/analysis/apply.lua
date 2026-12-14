@@ -18,6 +18,7 @@
 return function(ctx)
 	local shim, util = ctx.shim, ctx.util
 	local format = string.format
+	local compile = loadstring or load
 
 	local heldBack = dofile(ctx.dir .. "/src/analysis/held.lua")
 
@@ -156,7 +157,6 @@ return function(ctx)
 	---@field name string The table of the sim file.
 	---@field read fun(text: string): any? What the suggestion sets, `nil` if it does not.
 	---@field show fun(value: any): string
-	---@field current fun(data: TaxiData): table<number, table<number, table<number, any>>>
 
 	---@type AppliedNested[]
 	local NESTED = {
@@ -169,9 +169,6 @@ return function(ctx)
 			show = function(join)
 				return format("{ %d, %d }", join[1], join[2])
 			end,
-			current = function(data)
-				return data.lib.Sim.NODE_JOINS
-			end,
 		},
 		{
 			name = "NODE_STOP_OFFSETS",
@@ -181,9 +178,6 @@ return function(ctx)
 			show = function(seconds)
 				return format("%.1f", seconds)
 			end,
-			current = function(data)
-				return data.lib.Sim.NODE_STOP_OFFSETS
-			end,
 		},
 		{
 			name = "NODE_STOPS",
@@ -192,9 +186,6 @@ return function(ctx)
 			end,
 			show = function(point)
 				return format("%d", point)
-			end,
-			current = function(data)
-				return data.lib.Sim.NODE_STOPS
 			end,
 		},
 	}
@@ -211,8 +202,10 @@ return function(ctx)
 		if not first or not last then
 			return 0, {}
 		end
+		-- from the file, as it can have been written since the game was loaded (what another game has the same is written to it in the same pass)
+		local chunk = compile("return {\n" .. table.concat(lines, "\n", first + 1, last - 1) .. "\n}")
 		local joins = {} ---@type table<number, table<number, table<number, any>|number>>
-		for node, fromNodes in pairs(nested.current(data)) do
+		for node, fromNodes in pairs(chunk and chunk() or {}) do
 			joins[node] = {}
 			for from, toNodes in pairs(fromNodes) do
 				-- a number is for every taxi node it goes on to

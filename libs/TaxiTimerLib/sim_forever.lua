@@ -1,4 +1,4 @@
-local MAJOR, MINOR = "TaxiTimerLib-1.0", 1
+local MAJOR, MINOR = "TaxiTimerLib-1.0", 2
 local lib = LibStub(MAJOR, true)
 if not lib then return end
 
@@ -127,8 +127,21 @@ sim.AREA_RAMPS = {
 sim.AREA_SPACING = {
 }
 
+-- Networks that are flown by speeds of their own, by the network (`taxinetworks` in the db file: taxi nodes no path leads from to the rest of their continent).
+-- A flight from a taxi node of a network that has a speed here goes by these three tables in place of `AREA_SPEEDS`, `AREA_RAMPS` and `AREA_SPACING`, each is like the one it stands in for.
+sim.NETWORK_SPEEDS = {
+}
+
+---@type table<number, TaxiTimerLib-1.0_TaxiAreaRamp>
+sim.NETWORK_RAMPS = {
+}
+
+---@type table<number, number[][]>
+sim.NETWORK_SPACING = {
+}
+
 -- Paths that change the flight speed as they pass their points, as `[pathId] = { [point index] = speed }`. The speed is flown from that point until a later point of the path changes it.
--- These speeds are not part of the client data, so they come from recorded flights. The first point of a path must have a speed.
+-- These speeds are not part of the client data, so they come from recorded flights. Up to the first point with a speed the path is flown as one without any.
 sim.PATH_SPEEDS = {
 	[225] = { [1] = 30 }, -- Feathermoon, Feralas > Auberdine, Darkshore
 }

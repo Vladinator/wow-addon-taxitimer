@@ -384,6 +384,22 @@ return function(ctx, common)
 			end
 		end
 
+		-- the entries of a network do nothing without its speed, so they are left out with it
+		local noSpeed = {} ---@type table<string, boolean> By the network.
+		for _, change in ipairs(changes) do
+			local network = change.text:match("add to NETWORK_SPEEDS:%s+%[(%d+)%]")
+			if network and not made[change] then
+				noSpeed[network] = true
+			end
+		end
+		for _, change in ipairs(changes) do
+			local name, network = change.text:match("add to (NETWORK_%u+):%s+%[(%d+)%]")
+			if name and name ~= "NETWORK_SPEEDS" and noSpeed[network] and made[change] then
+				made[change] = false
+				left[change] = "the speed of its network is left out, and it does nothing without that"
+			end
+		end
+
 		local shown = false
 		for _, change in ipairs(changes) do
 			local line ---@type string?

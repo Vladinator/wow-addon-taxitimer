@@ -1,4 +1,4 @@
-local MAJOR, MINOR = "TaxiTimerLib-1.0", 1
+local MAJOR, MINOR = "TaxiTimerLib-1.0", 2
 
 ---@class TaxiTimerLib-1.0
 local lib, oldMinor = LibStub:NewLibrary(MAJOR, MINOR)
@@ -73,6 +73,7 @@ lib.FLAVOR = {
 ---@field public taxinodes TaxiTimerLib-1.0_TaxiNodesRowChunks
 ---@field public taxipath TaxiTimerLib-1.0_TaxiPathRowChunks
 ---@field public taxipathnode TaxiTimerLib-1.0_TaxiPathNodeRowChunks
+---@field public taxinetworks table<number, number[]> The taxi nodes of each network: no path leads from them to the rest of their continent.
 
 ---@class TaxiTimerLib-1.0_Sim
 
@@ -384,9 +385,10 @@ lib.TAXI_SPEED_FALLBACK = TAXI_SPEED_FALLBACK
 
 -- Returns the speed the taxi map is flown at.
 ---@param areaID? number
+---@param network? number The network the flight goes by in place of the taxi map, see `GetSimNetwork`.
 ---@return number speed
-function lib.Speed(areaID)
-	local speed = areaID and lib.Sim.AREA_SPEEDS[areaID]
+function lib.Speed(areaID, network)
+	local speed = network and lib.Sim.NETWORK_SPEEDS[network] or not network and areaID and lib.Sim.AREA_SPEEDS[areaID]
 
 	if speed then
 		return speed * TAXI_SPEED_SCALE
@@ -420,10 +422,17 @@ local nodeRows = {} ---@type table<number, TaxiTimerLib-1.0_TaxiNodesRow> `[node
 local pathLookup = {} ---@type table<number, table<number, number>> `[from][to] = pathId`
 local pathRows = {} ---@type table<number, TaxiTimerLib-1.0_TaxiPathNodeRow[]> `[pathId] = rows` in flight order
 local pathNodes = {} ---@type table<number, TaxiTimerLib-1.0_TaxiPathNode[]|false>
+local nodeNetworks = {} ---@type table<number, number> `[nodeId] = network`
 
 -- the db is only walked once, the first time we need a path
 local function BuildLookup()
 	hasLookup = true
+
+	for network, nodes in pairs(lib.DB.taxinetworks) do
+		for i = 1, #nodes do
+			nodeNetworks[nodes[i]] = network
+		end
+	end
 
 	for i = 1, #lib.DB.taxinodes do
 		local taxiNodeChunk = lib.DB.taxinodes[i]
@@ -596,6 +605,27 @@ local function CanBePassed(nodeId, faction)
 	end
 
 	return faction == "Alliance" and alliance or faction == "Horde" and horde or not faction
+end
+
+-- Returns the isolated network the taxi node is in (`taxinetworks` of the db), nothing for the taxi nodes of the rest of a map.
+---@param nodeId number
+---@return number? network
+function lib.GetIsolatedNetwork(nodeId)
+	if not hasLookup then
+		BuildLookup()
+	end
+
+	return nodeNetworks[nodeId]
+end
+
+-- Returns the isolated network a flight from the taxi node goes by in place of its taxi map: such a network is flown by its own rules (the Great Eagles
+-- of the hunters on the Broken Isles), so one that has a speed in `NETWORK_SPEEDS` has its own `NETWORK_RAMPS` and `NETWORK_SPACING` too.
+---@param nodeId? number
+---@return number? network
+local function GetSimNetwork(nodeId)
+	local network = nodeId and lib.GetIsolatedNetwork(nodeId)
+
+	return network and lib.Sim.NETWORK_SPEEDS[network] and network or nil
 end
 
 -- If the taxi node is where a flight goes from one layer of the map to another, which is passed and never landed at.
@@ -994,14 +1024,15 @@ end
 -- Returns the speed flown from each of the points to the next.
 ---@param points TaxiTimerLib-1.0_TaxiPathNode[]
 ---@param areaID? number
+---@param network? number
 ---@return (number|false)[] speeds, boolean isDynamic `true` if the speed changes during the flight. The speed is `false` for the points that leave it to the taxi map.
 ---@return number[] shares What the speed from each of the points is multiplied by, for the flights that have flown on from a path in `PATH_SHARES`.
-local function GetPointSpeeds(points, areaID)
+local function GetPointSpeeds(points, areaID, network)
 	local speeds = {} ---@type (number|false)[]
 	local shares = {} ---@type number[]
 	local pathShares = lib.GetPathShares(points)
 	local numPoints = #points
-	local ramp = areaID and lib.Sim.AREA_RAMPS[areaID]
+	local ramp = network and lib.Sim.NETWORK_RAMPS[network] or not network and areaID and lib.Sim.AREA_RAMPS[areaID]
 	local isDynamic = false
 
 	-- the speeds of taking off and landing are the ones of the path the flight takes off or lands on if it has any, and the ones of the taxi map if not
@@ -1043,9 +1074,10 @@ end
 -- Returns the speed a stretch between two points is flown at going by its length, if the taxi map flies slower where the points are close.
 ---@param areaID? number
 ---@param yards number
+---@param network? number
 ---@return number? speed
-local function GetSpacingSpeed(areaID, yards)
-	local spacing = areaID and lib.Sim.AREA_SPACING[areaID]
+local function GetSpacingSpeed(areaID, yards, network)
+	local spacing = network and lib.Sim.NETWORK_SPACING[network] or not network and areaID and lib.Sim.AREA_SPACING[areaID]
 
 	if not spacing then
 		return
@@ -1243,11 +1275,12 @@ local INCLUDE_STOP_DELAYS = false -- if the seconds waiting at stops along the p
 ---@return TaxiTimerLib-1.0_FlightInfo? flightInfo
 function lib.GetFlightInfoFromGeometry(geometry, areaID, speedModifier)
 	local modifier = speedModifier and speedModifier > 0 and speedModifier or 1
-	local areaSpeed = lib.Speed(areaID)
-	local speeds, isDynamic, shares = GetPointSpeeds(geometry.points, areaID)
+	local firstNode = geometry.nodes[1]
+	local network = GetSimNetwork(firstNode and firstNode.nodeID)
+	local areaSpeed = lib.Speed(areaID, network)
+	local speeds, isDynamic, shares = GetPointSpeeds(geometry.points, areaID, network)
 
 	-- some taxi nodes have a mount that flies faster or slower than the others of the taxi map, the whole flight is flown on the mount of the node it starts at
-	local firstNode = geometry.nodes[1]
 	local nodeSpeed = firstNode and lib.Sim.NODE_SPEEDS[firstNode.nodeID]
 
 	if nodeSpeed then
@@ -1274,7 +1307,7 @@ function lib.GetFlightInfoFromGeometry(geometry, areaID, speedModifier)
 		local segmentDuration = 0
 
 		for j = 1, #intervals do
-			local speed = speeds[numPoints + j] or GetSpacingSpeed(areaID, intervals[j])
+			local speed = speeds[numPoints + j] or GetSpacingSpeed(areaID, intervals[j], network)
 
 			if speed then
 				isDynamic = true

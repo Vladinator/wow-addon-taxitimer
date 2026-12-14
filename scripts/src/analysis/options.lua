@@ -16,6 +16,7 @@
 ---@field simFile? string
 ---@field coverage boolean
 ---@field mapChanges boolean List where the flights went from one map to another.
+---@field todoAll boolean List what is left that is about less than a few seconds too.
 ---@field route number[] The taxi nodes of a route to show the simulation of.
 ---@field compare number[] The numbers of the two flights to compare.
 ---@field paths string[] Text of the names of the taxi nodes to list the paths of.
@@ -34,6 +35,8 @@
 ---@field near number
 ---@field far number
 
+local GAMES = { mainline = true, forever = true, classic = true, vanilla = true } -- what `--only` can be
+
 ---@param ctx AnalysisContext
 ---@return fun(args: string[], scriptPath: string): AnalysisOptions
 return function(ctx)
@@ -43,7 +46,7 @@ return function(ctx)
 	---@param scriptPath string
 	---@return never
 	local function usage(scriptPath)
-		warn("usage: lua %s [SavedVariables/TaxiTimer.lua] [--wow=FOLDER] [--flight=N] [--all] [--speeds] [--joins] [--coverage] [--mapchanges] [--checkpoints] [--early] [--paths=TEXT] [--route=ID,ID,...] [--compare=N,M] [--apply] [--routine] [--check] [--update-baseline] [--tolerance=1] [--prune[=MAP]] [--archive=FILE] [--no-archive] [--keep-old] [--worst=5] [--sim=FILE] [--no-suggest] [--client=mainline|forever|classic|vanilla] [--near=25] [--far=60]", scriptPath)
+		warn("usage: lua %s [SavedVariables/TaxiTimer.lua] [--wow=FOLDER] [--flight=N] [--all] [--speeds] [--joins] [--coverage] [--mapchanges] [--todo-all] [--checkpoints] [--early] [--paths=TEXT] [--route=ID,ID,...] [--compare=N,M] [--apply] [--routine] [--audit] [--only=GAME] [--check] [--update-baseline] [--tolerance=1] [--baseline=FILE] [--prune[=MAP]] [--archive=FILE] [--no-archive] [--keep-old] [--worst=5] [--sim=FILE] [--no-suggest] [--client=mainline|forever|classic|vanilla] [--near=25] [--far=60]", scriptPath)
 		os.exit(1)
 	end
 
@@ -57,6 +60,7 @@ return function(ctx)
 			joins = false,
 			coverage = false,
 			mapChanges = false,
+			todoAll = false,
 			checkpoints = false,
 			early = false,
 			paths = {},
@@ -107,6 +111,8 @@ return function(ctx)
 				opts.pruneMap = tonumber(option:match("=(%d+)"))
 			elseif option == "--coverage" then
 				opts.coverage = true
+			elseif option == "--todo-all" then
+				opts.todoAll = true
 			elseif option == "--mapchanges" then
 				opts.mapChanges = true
 			elseif option:match("^--paths=.+$") then
@@ -153,6 +159,10 @@ return function(ctx)
 			end
 		end
 
+		if opts.only and not GAMES[opts.only] then
+			warn("--only=%s is not a game, the games are mainline, forever, classic and vanilla", opts.only)
+			os.exit(1)
+		end
 		if opts.file and not shim.readfile(opts.file) then
 			usage(scriptPath)
 		end

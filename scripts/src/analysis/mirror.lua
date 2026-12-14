@@ -1,4 +1,4 @@
--- Writes the joins and the stops that were written to the sim file of one game into the sim files of the other games that have the same paths.
+-- Writes the joins, the stops and where the bar shows the stops that were written to the sim file of one game into the sim files of the other games that have the same paths.
 -- The games fly the same paths where the taxi data says so (what `vanilla` has is mostly what `forever` has, as `forever` is that and more), so how a corner is cut at a taxi node there is how it is cut in the other. That is only taken for granted where the points of the paths are the same in both, a path with other points would have other points for the numbers of a join to mean.
 -- A corner that flights of the game flew is left to them: they say how it is flown there, which is more accurate than what another game does. What the game has for one that no flight of it flew is made the same, so a change is carried on to it.
 -- The speeds are not written: they are mostly one speed for all of a game, and the flights of the game say.

@@ -99,6 +99,17 @@ do
   check(waits(lines[2]), "and the speeds of taking off and landing of the same path with them")
 end
 
+-- the entries of a network do nothing without its speed, so they are left out with it
+do
+  local towers = { 84, 85 } -- the towers of the Eastern Plaguelands are a network
+  local speed = "    add to NETWORK_SPEEDS:    [84] = 60, -- a network"
+  local spacing = "    add to NETWORK_SPACING:    [84] = { { 60, 20 } }, -- a network"
+  local lines = { speed, spacing }
+  settle(lib, { flight(1, towers, (duration(towers))) }, lines, {})
+  check(waits(lines[1]), "the speed of a network its flight is further off with is left out")
+  check(waits(lines[2]) and lines[2]:find("the speed of its network is left out", 1, true) ~= nil, "and what else is of the network with it")
+end
+
 sim.PATH_SPEEDS[path], sim.PATH_RAMPS[path] = keepSpeeds, keepRamps
 
 print(failures == 0 and "all good" or (failures .. " checks failed"))

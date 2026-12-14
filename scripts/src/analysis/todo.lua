@@ -7,11 +7,14 @@
 ---@field key string What it settles, the table and the entry.
 ---@field route? number[] The taxi nodes to fly, nothing where every route that could tell is recorded.
 ---@field why string
+---@field seconds? number The seconds it is about, nothing where it is not about seconds.
 
 ---@class Todo
 ---@field list fun(analyses: FlightAnalysis[], lines: string[], notes: string[]): TodoItem[]
----@field print fun(items: TodoItem[], data: TaxiData)
+---@field print fun(items: TodoItem[], data: TaxiData, all?: boolean)
 ---@field since fun(client: string, items: TodoItem[], analyses: FlightAnalysis[])
+
+local MIN_SECONDS = 3 -- seconds an item has to be about to be listed, less is hardly more than the samples of a flight can tell and not worth a flight
 
 ---@param ctx AnalysisContext
 ---@return Todo
@@ -119,6 +122,7 @@ return function(ctx)
 		local recorded = recordedRoutes(analyses)
 
 		for _, line in ipairs(lines) do
+			local listed = #items
 			local name = line:match("([A-Z_]+):%s+%[%d+%]")
 			local nodes = name and nodesOf(data, name, line)
 			local key = name and format("%s %s", name, line:match(":%s+(%[%d+%])"))
@@ -170,6 +174,10 @@ return function(ctx)
 					why = route and "tells if the speed is of the taxi node or of its paths" or "any flight from it that goes on past another taxi node tells if the speed is of the taxi node or of its paths",
 				}
 			end
+			if #items > listed then
+				-- what the suggestion says the flights are off by, or closer with it
+				items[#items].seconds = tonumber((line:match("%-%-(.*)$") or ""):match("([%d%.]+) sec"))
+			end
 		end
 
 		-- a path that was only seen in part
@@ -177,7 +185,7 @@ return function(ctx)
 			local path = note:find("Fly it", 1, true) and tonumber(note:match("path (%d+) %("))
 			local ends = path and data.pathEnds[path]
 			if path and ends and notFlown(data, { { ends.from, ends.to } }, recorded) then
-				items[#items + 1] = { key = format("path %d", path), route = { ends.from, ends.to }, why = "only a part of the path was seen" }
+				items[#items + 1] = { key = format("path %d", path), route = { ends.from, ends.to }, why = "only a part of the path was seen", seconds = tonumber(note:match(" is ([%d%.]+) sec")) }
 			end
 		end
 		return items
@@ -229,10 +237,14 @@ return function(ctx)
 
 	---@param items TodoItem[]
 	---@param data TaxiData
-	function todo.print(items, data)
+	---@param all? boolean If the ones that are about less than a few seconds are listed too.
+	function todo.print(items, data, all)
 		local routes, toFly, rest = {}, {}, {} ---@type table<string, string[]>, number[][], TodoItem[]
+		local small = 0
 		for _, item in ipairs(items) do
-			if item.route then
+			if not all and item.seconds and item.seconds < MIN_SECONDS then
+				small = small + 1
+			elseif item.route then
 				local name = routeName(data, item.route)
 				if not routes[name] then
 					routes[name] = {}
@@ -256,6 +268,9 @@ return function(ctx)
 			for _, item in ipairs(rest) do
 				printf("       %s: %s\n", item.key, item.why)
 			end
+		end
+		if small > 0 then
+			printf("  %d more %s about less than %d sec and not listed, --todo-all lists %s\n", small, small == 1 and "is" or "are", MIN_SECONDS, small == 1 and "it" or "them")
 		end
 	end
 

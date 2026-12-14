@@ -96,6 +96,28 @@ do
   check(out:find("4. F, North -> C, West", 1, true) ~= nil, "and the rest after them")
 end
 
+-- what is about less than a few seconds is not listed, only counted, unless all of it is asked for
+do
+  local items = todo.list(flights({ { 4, 5, 6 } }), {}, { "    path 8 (a path) is 2 sec longer than the speeds of the taxi map give, but flight 1 only flew points 3 to 8 of 10. Fly it on its own" })
+  check(#items == 1 and items[1].seconds == 2, "an item has the seconds it is about")
+  items[2] = { key = "big", route = { 1, 2 }, why = "x", seconds = 6 }
+  items[3] = { key = "other", why = "not about seconds" }
+  local function printed(all)
+    local parts = {}
+    local shown, written = print, io.write
+    print = function(text) parts[#parts + 1] = tostring(text) end
+    io.write = function(...) parts[#parts + 1] = table.concat({ ... }) end
+    todo.print(items, data, all)
+    print, io.write = shown, written
+    return table.concat(parts, "\n")
+  end
+  local out = printed(false)
+  check(out:find("big: x", 1, true) ~= nil and out:find("other: not about seconds", 1, true) ~= nil and out:find("path 8:", 1, true) == nil, "the ones about more and the ones not about seconds are listed, the small one is not")
+  check(out:find("1 more is about less than 3 sec and not listed", 1, true) ~= nil, "but it is counted")
+  out = printed(true)
+  check(out:find("path 8: only a part of the path was seen", 1, true) ~= nil and out:find("not listed", 1, true) == nil, "and listed when all of it is asked for")
+end
+
 
 -- a taxi node its flights take off and land away from is one the taxi data is out of date for
 do

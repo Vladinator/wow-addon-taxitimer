@@ -47,8 +47,10 @@ The output lists each flight with how far off the simulation is now, the flights
 | Option | What it does |
 | --- | --- |
 | `--wow=FOLDER` | Take the flights from the SavedVariables of every game in the World of Warcraft folder (`_retail_`, `_classic_`, `_forever_` and so on, in every account). |
+| `--routine` | All of what is done after flying, in one run: `--apply`, the check against the baseline (which is updated when nothing is worse), the brief audit, and the list of what is left to fly. |
 | `--apply` | Write the suggested changes to the sim file and analyze again until nothing is left. Unsure suggestions are shown, not written. |
 | `--coverage` | Show how much of each map has been flown, and the maps without flights. |
+| `--todo-all` | Also list what is left to fly or look into that is about less than 3 seconds. |
 | `--mapchanges` | List where the flights went from one map to another: held up by a loading screen or not, flown on or set down elsewhere, and what the library does there. |
 | (flights that landed early) | A flight that asked to land early and landed at a taxi node of its route that is not the last is left out as it is, and also counted as a flight of the route up to that taxi node (the same number in the summary, the shorter route in the end): what it did until it landed is all that is used of it, the rest of the route it was recorded for was never flown. It counts like any flight of that route (the sim is compared to how long it took, joins at the taxi nodes before the landing are looked at), but the way it turned back onto the path arriving to land after the stop was asked for is a few yards of another route than the sim's, so it is not a flight of the path leaving. |
 | `--early` | List the flights that asked to land early (the stop button): when it was asked, which taxi node it landed at, how long it went on for after it was asked, and when the simulation reaches that taxi node. These are the flights that show where the point of no return is at a taxi node that is flown past. |
@@ -59,8 +61,11 @@ The output lists each flight with how far off the simulation is now, the flights
 | `--checkpoints` | For every taxi node a flight passed without landing, show when the simulation says it is reached against when the flight was at the same point (what the bar of the addon shows), the nodes where the flight was never near the simulated point, and where the route divides (going by a flight that landed at the node and one that passed it) when that is not where and when the simulation puts the node and the flight itself does not show the node right. |
 | `--check` | Check the simulation against `data/baseline.lua`, which holds the seconds it was off by for every recorded flight when it was accepted as good. It fails (exit code 1) and lists the flights that got worse by more than the tolerance (1 sec, `--tolerance=S`) or if more flights are off by the worst seconds, and for the taxi nodes along the way (where each flight was when the simulation says it reaches them, the bar of the addon) when one gets more than 2 sec further from it or the flight is no longer near the point of the simulation, and for the stops that were asked for (it fails if the bar offers a stop until a time at which the game did not take one that was asked for, which is a notch that is too late). Run it after any change to the simulation, the sim files or the library. |
 | `--update-baseline` | Make what the simulation does now the baseline, after a change that was looked into and is good. |
+| `--tolerance=S` | The seconds a flight can get worse by for `--check` (default 1). |
+| `--baseline=FILE` | Keep the baseline in this file instead of `data/baseline.lua`. |
+| `--audit` | Make the entries of the sim files for single taxi nodes and paths again from the flights alone, in a copy, and list the ones that differ. Each one that differs is then taken out on its own to see if the analysis makes it as good again, which takes half an hour. For changes to the analysis, not for new flights. |
+| `--only=NAME` | Only look at the flights of this game (`mainline`, `forever`, `classic`, `vanilla`). The baseline keeps what it has for the other games, and nothing is written to the sim files of the other games. Not with `--audit`, which looks at all of them. |
 | `--apply` (other games) | The joins and the stops that are written to the sim file of one game are also written to the sim files of the other games where the paths have exactly the same points in both, unless the game already has an entry for it or flights of it flew there (they say how it is flown). The paths of `vanilla` are mostly the same as `forever`, those of `classic` (Mists of Pandaria) mostly are not. |
-| `--thin` | With `--apply`, also write the suggestions that go by one flight. They say "based on one flight" and are held back otherwise, as a flight with lag or a stop can be anything. |
 | `--prune[=MAP]` | Look at the entries of the sim file for single paths (`PATH_SPEEDS`, `PATH_RAMPS`) and suggest taking out the ones the flights do not need, for one taxi map or all of them, in place of the other suggestions. Shows how each taxi map is estimated with and without its entries, which entries go by one flight, and which have no flight. Run the analysis again after it (the taxi maps are then fitted without them). A normal run says when a taxi map has flights 10 sec or more off, as a reason to run this. |
 | `--joins` | List every taxi node that was flown past, with the points flown there, and a table of the nodes where the game could cut a loop with how much the cut saves (to see if one rule fits them all). |
 | `--speeds` | Show the speed each path was flown at from each of its points. |
@@ -103,6 +108,14 @@ Commonly used:
 lua scripts/launcher.lua --no-svg
 ```
 
+## Isolated networks
+
+Some taxi nodes are a network of their own: no path leads from them to the rest of their map (the Great Eagles of the hunters on the Broken Isles, the ferries of Kul Tiras). They are often flown by other rules than the taxi map they are on.
+
+- `launcher.lua` finds them and lists them in the db file as `db.taxinetworks`: three or more taxi nodes the map shows, beside a larger network on the same map that a faction they are for can use.
+- The sim files have `NETWORK_SPEEDS`, `NETWORK_RAMPS` and `NETWORK_SPACING` for them, by the network. A network with a speed is flown by these three, one without is flown by its taxi map.
+- `analyze.lua` gives a network entries of its own once two routes of it are recorded and its flights are a second closer on average with them. They are for all of the network, so the routes that are not recorded are flown by them too.
+
 ## Checking that a change did not make the timers worse
 
 Two checks, both of which fail (exit code 1) and say what, so they can be run after every change to the addon or the simulation:
@@ -112,7 +125,7 @@ lua scripts/tests/run.lua
 lua scripts/analyze.lua --check
 ```
 
-The first runs the code of the addon (the flights of the GPS, the gossip flights, the settings and the saved options) against a stand-in for the game. The second replays every recorded flight through the simulation and compares what it estimates to `data/baseline.lua`, which has the seconds it was off by for each flight (and where it was at the taxi nodes along the way) when it was accepted as good, and fails when a flight got more than a second worse, a taxi node along the way got further from when the flight was there, or more flights are off by the worst seconds. The suggestions for speeds and ramps are also left out when they would move the taxi nodes along the way away from the flights, and the stops of `NODE_STOPS` that the flights no longer need are suggested to be removed. After a change that was looked into and is good, `lua scripts/analyze.lua --update-baseline` makes what the simulation does now the baseline.
+The first runs the code of the addon (the flights of the GPS, the gossip flights, the settings and the saved options) against a stand-in for the game, and the parts of the analysis on flights made up or kept for them. The second replays every recorded flight through the simulation and compares what it estimates to `data/baseline.lua`, which has the seconds it was off by for each flight (and where it was at the taxi nodes along the way) when it was accepted as good, and fails when a flight got more than a second worse, a taxi node along the way got further from when the flight was there, or more flights are off by the worst seconds. The stops of `NODE_STOPS` that the flights no longer need are suggested to be removed. After a change that was looked into and is good, `lua scripts/analyze.lua --update-baseline` makes what the simulation does now the baseline.
 
 ## Clearing the gossip and flight records in the game
 

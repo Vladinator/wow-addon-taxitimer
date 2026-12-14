@@ -119,6 +119,19 @@ return function(ctx)
 	return function(analyses, opts)
 		local flights = currentErrors(analyses)
 		if opts.updateBaseline then
+			if opts.only then
+				-- the flights of the other games were not looked at, so what the baseline has for them stays
+				local errors, checkpoints, paths = read(opts.baselinePath)
+				local now = {} ---@type table<string, boolean>
+				for _, flight in ipairs(flights) do
+					now[flight.key] = true
+				end
+				for key, seconds in pairs(errors or {}) do
+					if not now[key] then
+						flights[#flights + 1] = { key = key, error = seconds, paths = paths and paths[key], checkpoints = checkpoints and checkpoints[key] or {} } --[[@as CheckedFlight]]
+					end
+				end
+			end
 			if not write(opts.baselinePath, flights) then
 				warn("unable to write %s", opts.baselinePath)
 				return false, {}
