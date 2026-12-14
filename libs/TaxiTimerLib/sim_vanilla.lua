@@ -1,4 +1,4 @@
-local MAJOR, MINOR = "TaxiTimerLib-1.0", 2
+local MAJOR, MINOR = "TaxiTimerLib-1.0", 3
 local lib = LibStub(MAJOR, true)
 if not lib then return end
 
@@ -16,6 +16,10 @@ sim.SKIP_RETRACED = false
 
 -- The speed of each taxi map, 30 where not listed.
 sim.AREA_SPEEDS = {
+}
+
+-- The taxi map of a game map. A flight that crosses to one goes by its speed and spacing there, not by those it began with.
+sim.MAP_AREAS = {
 }
 
 -- What the yards of a flight are multiplied by on taxi maps that give no positions (instances), so it takes as long as recorded.

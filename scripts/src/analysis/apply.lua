@@ -336,6 +336,13 @@ return function(ctx)
 			end
 		end
 		if applied > 0 then
+			-- a sim file that does not load takes its game out of every check after it
+			local made = table.concat(lines, "\n")
+			local _, broken = compile(made, "=" .. simFile)
+			if broken then
+				util.warn("nothing is written to %s, as it would no longer load: %s", simFile, tostring(broken))
+				return 0, suggestions, {}
+			end
 			local file = io.open(simFile, "wb")
 			if not file then
 				util.warn("unable to write %s", simFile)

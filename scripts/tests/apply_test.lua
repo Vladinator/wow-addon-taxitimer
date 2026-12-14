@@ -66,6 +66,18 @@ do
   check(sim.NODE_STOPS[1] and sim.NODE_STOPS[1][2][3] == 4 and sim.NODE_STOPS[5] and sim.NODE_STOPS[5][6][7] == 8, "the first write is still there after the second")
 end
 
+-- a line that would leave the sim file unable to load is not written: its game would drop out of every check
+do
+  local f = assert(io.open(path, "wb"))
+  f:write("local sim = {}\n\nsim.MAP_AREAS = {\n}\n\nreturn sim\n")
+  f:close()
+  local before = io.open(path, "rb"):read("a")
+  local count, held = apply(path, { "add to MAP_AREAS:    [1] = 10, (a note that is no comment)" }, data())
+  check(count == 0 and #held == 1 and io.open(path, "rb"):read("a") == before, "a change that breaks the file is held back and the file is as it was")
+  count = apply(path, { "add to MAP_AREAS:    [1] = 10, -- a map (a note)" }, data())
+  check(count == 1 and dofile(path).MAP_AREAS[1] == 10, "the same with its comment is written")
+end
+
 os.remove(path)
 print(failures == 0 and "all good" or (failures .. " checks failed"))
 return failures

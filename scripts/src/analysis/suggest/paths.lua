@@ -505,7 +505,7 @@ return function(ctx, common)
 	---@param runs { path: number }[]
 	---@param runOf table<number, number>
 	---@param confirmed table<number, boolean>
-	---@param baseline number The taxi map speed in the estimate of the flight.
+	---@param baseline number The speed of the path without an entry.
 	local function suggestPath(m, state, a, path, flown, stretches, runs, runOf, confirmed, baseline)
 		local observed, predicted, seenYards, totalYards = totals(stretches, m.scale)
 		local seen = totalYards == 0 or seenYards >= totalYards * PATH_MIN_SEEN
@@ -599,11 +599,18 @@ return function(ctx, common)
 		end
 		local byPath = stretchesByPath(m.lib, flight.intervals, without)
 		local runs, runOf = runsOf(flight.intervals)
-		local baseline = a:roundSpeed(without.areaSpeed)
+		-- the speed a path has without an entry: of the taxi map its points go by
+		local baselines = {} ---@type table<number, number>
+		for i, point in ipairs(flight.geometry.points) do
+			if not baselines[point.pathId] then
+				local area = m.lib.GetPointArea(flight.geometry, i, m.map)
+				baselines[point.pathId] = a:roundSpeed(area == m.map and without.areaSpeed or m.lib.Speed(area) * without.speedModifier)
+			end
+		end
 		for _, path in ipairs(util.keys(flown)) do
 			local stretches = byPath[path]
 			if stretches then
-				suggestPath(m, state, a, path, flown[path], stretches, runs, runOf, confirmed, baseline)
+				suggestPath(m, state, a, path, flown[path], stretches, runs, runOf, confirmed, baselines[path] or a:roundSpeed(without.areaSpeed))
 			end
 		end
 	end

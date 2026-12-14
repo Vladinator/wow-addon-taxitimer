@@ -1,4 +1,4 @@
-local MAJOR, MINOR = "TaxiTimerLib-1.0", 2
+local MAJOR, MINOR = "TaxiTimerLib-1.0", 3
 
 ---@class TaxiTimerLib-1.0
 local lib, oldMinor = LibStub:NewLibrary(MAJOR, MINOR)
@@ -1019,21 +1019,23 @@ end
 ---@param points TaxiTimerLib-1.0_TaxiPathNode[]
 ---@param areaID? number
 ---@param network? number
+---@param landingArea? number The taxi map the last point goes by.
 ---@return (number|false)[] speeds, boolean isDynamic `true` if the speed changes in flight. A speed is `false` where the taxi map decides.
 ---@return number[] shares Multiplier per point, see `GetPathShares`.
-local function GetPointSpeeds(points, areaID, network)
+local function GetPointSpeeds(points, areaID, network, landingArea)
 	local speeds = {} ---@type (number|false)[]
 	local shares = {} ---@type number[]
 	local pathShares = lib.GetPathShares(points)
 	local numPoints = #points
 	local ramp = network and lib.Sim.NETWORK_RAMPS[network] or not network and areaID and lib.Sim.AREA_RAMPS[areaID]
+	local landingRamp = landingArea == areaID and ramp or landingArea and lib.Sim.AREA_RAMPS[landingArea]
 	local isDynamic = false
 
 	-- take-off and landing speeds come from the first and last path if they have any, else from the taxi map
 	local firstPath, lastPath = points[1] and points[1].pathId, points[numPoints] and points[numPoints].pathId
 	local firstRamp, lastRamp = lib.Sim.PATH_RAMPS[firstPath], lib.Sim.PATH_RAMPS[lastPath]
 	local takeoffs = firstRamp and firstRamp.takeoff or (ramp and ramp.takeoff)
-	local landings = lastRamp and lastRamp.landing or (ramp and ramp.landing)
+	local landings = lastRamp and lastRamp.landing or (landingRamp and landingRamp.landing)
 	local takeoffOfPath = firstRamp ~= nil and firstRamp.takeoff ~= nil
 	local landingOfPath = lastRamp ~= nil and lastRamp.landing ~= nil
 
@@ -1260,6 +1262,22 @@ function lib.GetFlightGeometry(nodes, shown, faction, trips)
 	}
 end
 
+-- Returns the taxi map a point of a flight goes by: that of its map (`MAP_AREAS`) once off the map the flight began on.
+-- A flight on a node's mount or in a network keeps what it began with.
+---@param geometry TaxiTimerLib-1.0_FlightGeometry
+---@param index number Of the point in `geometry.points`.
+---@param areaID? number The taxi map the flight began on.
+---@return number? areaID
+function lib.GetPointArea(geometry, index, areaID)
+	local node, first, point = geometry.nodes[1], geometry.points[1], geometry.points[index]
+
+	if not point or point.map == first.map or node and (GetSimNetwork(node.nodeID) or lib.Sim.NODE_SPEEDS[node.nodeID]) then
+		return areaID
+	end
+
+	return lib.Sim.MAP_AREAS[point.map] or areaID
+end
+
 local INCLUDE_STOP_DELAYS = false -- add stop delays to the flight time; unconfirmed that flights wait, so debug tooltip only
 
 -- Returns the flight estimate at the speeds the game flies the taxi map at.
@@ -1272,7 +1290,7 @@ function lib.GetFlightInfoFromGeometry(geometry, areaID, speedModifier)
 	local firstNode = geometry.nodes[1]
 	local network = GetSimNetwork(firstNode and firstNode.nodeID)
 	local areaSpeed = lib.Speed(areaID, network)
-	local speeds, isDynamic, shares = GetPointSpeeds(geometry.points, areaID, network)
+	local speeds, isDynamic, shares = GetPointSpeeds(geometry.points, areaID, network, lib.GetPointArea(geometry, #geometry.points, areaID))
 
 	-- the whole flight is flown on the mount of the node it starts at, which can be faster or slower
 	local nodeSpeed = firstNode and lib.Sim.NODE_SPEEDS[firstNode.nodeID]
@@ -1301,11 +1319,15 @@ function lib.GetFlightInfoFromGeometry(geometry, areaID, speedModifier)
 		local segmentDuration = 0
 
 		for j = 1, #intervals do
-			local speed = speeds[numPoints + j] or GetSpacingSpeed(areaID, intervals[j], network)
+			local area = lib.GetPointArea(geometry, numPoints + j, areaID)
+			local speed = speeds[numPoints + j] or GetSpacingSpeed(area, intervals[j], network)
 
 			if speed then
 				isDynamic = true
 				speed = speed * modifier
+			elseif area ~= areaID then
+				isDynamic = true
+				speed = lib.Speed(area) * modifier
 			else
 				speed = areaSpeed
 			end

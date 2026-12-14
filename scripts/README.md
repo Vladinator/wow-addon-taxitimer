@@ -111,6 +111,14 @@ Some taxi nodes are a network of their own, with no path to the rest of their ma
 - The sim files have `NETWORK_SPEEDS`, `NETWORK_RAMPS` and `NETWORK_SPACING` for them. A network with a speed is flown by these, one without by its taxi map.
 - `analyze.lua` gives a network its own entries once two of its routes are recorded and they fit a second better. They apply to the routes that are not recorded too.
 
+## Flights that cross to another taxi map
+
+A flight that leaves the map it began on (out of Zaralek Cavern to the Dragon Isles, or in) flies each map by that map's own taxi map: its speed, its slowdown between close points, and its landing.
+
+- The sim files say which taxi map a game map belongs to in `MAP_AREAS`. A map that is not listed is flown by what the flight began with.
+- `analyze.lua` fills it in from the recordings: two maps a flight crosses between, where the flights that begin on each are of different taxi maps.
+- A flight on the mount of its taxi node (`NODE_SPEEDS`) or in an isolated network keeps what it began with.
+
 ## After a change to the code
 
 ```

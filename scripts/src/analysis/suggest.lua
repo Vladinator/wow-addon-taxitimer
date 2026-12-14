@@ -25,6 +25,7 @@ return function(ctx)
 	local spacing = dofile(folder .. "spacing.lua")(ctx, common)
 	local suggestNodeSpeeds = dofile(folder .. "nodes.lua")(ctx, common) ---@type fun(m: SuggestMap)
 	local suggestShares = dofile(folder .. "shares.lua")(ctx, common) ---@type fun(m: SuggestMap)
+	local maps = dofile(folder .. "maps.lua")(ctx, common)
 	local paths = dofile(folder .. "paths.lua")(ctx, common)
 	local joins = dofile(folder .. "joins.lua")(ctx, common)
 	local prune = dofile(folder .. "prune.lua")(ctx, common)
@@ -255,6 +256,16 @@ return function(ctx)
 		local changes = 0
 		local odd = {} ---@type string[]
 		local tried = {} ---@type SuggestMap[]
+		-- first, and in place for the rest: no path is to get a speed for what its map explains
+		local mapLines, mapRestores = maps(lib, analyses)
+		if #mapLines > 0 then
+			changes = changes + 1
+			print("\n  game maps flown by another taxi map")
+			for _, line in ipairs(mapLines) do
+				print(line)
+				suggestions[#suggestions + 1] = line
+			end
+		end
 		local pathState = paths.new()
 		pathState.flownAtEnds = function(from, to)
 			return joins.flownAtEnds(lib, analyses, from, to)
@@ -311,6 +322,9 @@ return function(ctx)
 			changes = changes + 1
 		end
 		settle(lib, analyses, suggestions, candidates)
+		for i = #mapRestores, 1, -1 do
+			mapRestores[i]()
+		end
 		if changes == 0 then
 			print("\n  the sim file already matches what was flown")
 		end

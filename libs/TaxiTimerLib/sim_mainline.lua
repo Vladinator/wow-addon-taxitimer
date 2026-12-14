@@ -1,4 +1,4 @@
-local MAJOR, MINOR = "TaxiTimerLib-1.0", 2
+local MAJOR, MINOR = "TaxiTimerLib-1.0", 3
 local lib = LibStub(MAJOR, true)
 if not lib then return end
 
@@ -34,6 +34,12 @@ sim.AREA_SPEEDS = {
 	[2402] = 50, -- Razorwind Shores
 	[2479] = 50, -- Voidstorm
 	[2480] = 50, -- Harandar
+}
+
+-- The taxi map of a game map. A flight that crosses to one goes by its speed and spacing there, not by those it began with.
+sim.MAP_AREAS = {
+	[2444] = 2057, -- Dragon Isles
+	[2454] = 2175, -- Zaralek Cavern
 }
 
 -- What the yards of a flight are multiplied by on taxi maps that give no positions (instances), so it takes as long as recorded.
@@ -186,7 +192,11 @@ sim.NODE_JOINS = {
 		[1510] = { [1382] = { 9, 4 } }, -- Pinchwhistle Gearworks, Spires of Arak > Twilight Glade, Shadowmoon Valley
 	},
 	[1511] = { -- Bastion Rise, Gorgrond
+		[1523] = { [1645] = { 8, 3 } }, -- Deeproot, Gorgrond > The Iron Front, Tanaan Jungle
 		[1645] = { [1518] = { 9, 2 } }, -- The Iron Front, Tanaan Jungle > Wildwood Wash, Gorgrond
+	},
+	[1520] = { -- Breaker's Crown, Gorgrond
+		[1539] = { [1523] = { 7, 6 } }, -- Skysea Ridge, Gorgrond > Deeproot, Gorgrond
 	},
 	[1754] = { -- The Witchwood, Highmountain
 		[1760] = { [1756] = { 6, 2 } }, -- Trueshot Lodge, Highmountain > Shipwreck Cove, Highmountain
@@ -324,17 +334,28 @@ sim.NODE_JOINS = {
 		[2395] = { [2561] = { 20, 3 } }, -- Oribos > Renounced Bastille, Maldraxxus
 		[2561] = { [2558] = { 7, 4 } }, -- Renounced Bastille, Maldraxxus > The Spearhead, Maldraxxus
 	},
+	[2789] = { -- Three-Falls Lookout, Azure Span
+		[2877] = { [2775] = { 4, 1 } }, -- Lookout Breach, Azure Span > Iskaara, Azure Span
+	},
 	[2792] = { -- Maruukai, Ohn'ahran Plains
 		[2795] = { [2799] = { 10, 3 } }, -- Broadhoof Outpost, Ohn'ahran Plains > Rusza'thar Reach, Ohn'ahran Plains
 		[2797] = { [2794] = { 7, 3 } }, -- Emberwatch, Ohn'ahran Plains > Teerakai, Ohn'ahran Plains
 	},
+	[2794] = { -- Teerakai, Ohn'ahran Plains
+		[2795] = { [2874] = { 4, 5 } }, -- Broadhoof Outpost, Ohn'ahran Plains > Old Loamm Road, Ohn'ahran Plains
+		[2874] = { [2795] = { 5, 4 } }, -- Old Loamm Road, Ohn'ahran Plains > Broadhoof Outpost, Ohn'ahran Plains
+	},
 	[2806] = { -- Life Vault Ruins, The Waking Shores
+		[2804] = { [2807] = { 4, 3 } }, -- Uktulut Backwater, The Waking Shores > Ruby Life Pools, The Waking Shores
 		[2805] = { [2807] = { 6, 3 } }, -- Wingrest Embassy, The Waking Shores > Ruby Life Pools, The Waking Shores
 		[2807] = { [2805] = { 4, 2 }, [2817] = { 5, 4 } }, -- Ruby Life Pools, The Waking Shores > Wingrest Embassy, The Waking Shores; Skytop Observatory, The Waking Shores
 	},
 	[2810] = { -- Valdrakken, Thaldraszus
 		[2799] = { [2811] = { 7, 4 } }, -- Rusza'thar Reach, Ohn'ahran Plains > Gelikyr Post, Thaldraszus
+		[2807] = { [2866] = { 9, 3 } }, -- Ruby Life Pools, The Waking Shores > Cascades Canyon, Ohn'ahran Plains
 		[2813] = { [2866] = { 9, 3 } }, -- Algeth'era, Thaldraszus > Cascades Canyon, Ohn'ahran Plains
+		[2815] = { [2866] = { 4, 3 } }, -- Garden Shrine, Thaldraszus > Cascades Canyon, Ohn'ahran Plains
+		[2866] = { [2815] = { 5, 4 } }, -- Cascades Canyon, Ohn'ahran Plains > Garden Shrine, Thaldraszus
 	},
 	[2811] = { -- Gelikyr Post, Thaldraszus
 		[2810] = { [2818] = { 6, 3 } }, -- Valdrakken, Thaldraszus > Vault of the Incarnates, Thaldraszus
@@ -344,6 +365,9 @@ sim.NODE_JOINS = {
 	},
 	[2817] = { -- Skytop Observatory, The Waking Shores
 		[2805] = { [2813] = { 5, 4 } }, -- Wingrest Embassy, The Waking Shores > Algeth'era, Thaldraszus
+	},
+	[2865] = { -- Dragonscale Camp, Zaralek Cavern
+		[2875] = { [2863] = { 6, 3 } }, -- Old Loamm Road, Zaralek Cavern > Loamm, Zaralek Cavern
 	},
 	[2866] = { -- Cascades Canyon, Ohn'ahran Plains
 		[2867] = { [2810] = { 18, 2 } }, -- The Throughway, Zaralek Cavern > Valdrakken, Thaldraszus
@@ -356,6 +380,9 @@ sim.NODE_JOINS = {
 	},
 	[2875] = { -- Old Loamm Road, Zaralek Cavern
 		[2865] = { [2874] = { 6, 1 } }, -- Dragonscale Camp, Zaralek Cavern > Old Loamm Road, Ohn'ahran Plains
+	},
+	[2876] = { -- Lookout Breach, Zaralek Cavern
+		[2865] = { [2877] = { 9, 2 } }, -- Dragonscale Camp, Zaralek Cavern > Lookout Breach, Azure Span
 	},
 	[2904] = { -- Eye of Ysera, The Emerald Dream
 		[2903] = { [2905] = { 11, 7 } }, -- Verdant Landing, The Emerald Dream > Wellspring Overlook, The Emerald Dream
@@ -423,6 +450,9 @@ sim.NODE_JOINS = {
 	[3310] = { -- Labyrinth, The Catacombs
 		[3309] = { [3312] = { 6, 1 } }, -- Labyrinth, Entrance to The Catacombs > Labyrinth, Entrance to The Cave Towers
 		[3312] = { [3309] = { 9, 1 } }, -- Labyrinth, Entrance to The Cave Towers > Labyrinth, Entrance to The Catacombs
+	},
+	[3312] = { -- Labyrinth, Entrance to The Cave Towers
+		[3313] = { [3310] = { 13, 1 } }, -- Labyrinth, The Cave Towers > Labyrinth, The Catacombs
 	},
 }
 
@@ -524,6 +554,7 @@ sim.PATH_SPEEDS = {
 	[4446] = { [1] = 40, [4] = 50 }, -- The Ring of Trials, Nagrand > Shattrath City, Talador
 	[4447] = { [1] = 40, [4] = 50 }, -- Shattrath City, Talador > The Ring of Trials, Nagrand
 	[4483] = { [1] = 40, [4] = 50, [14] = 40 }, -- Exile's Rise, Shadowmoon Valley > Terokkar Refuge, Talador
+	[4491] = { [3] = 40, [4] = 50 }, -- Zangarra, Talador > Lunarfall (Alliance), Shadowmoon Valley
 	[4542] = { [7] = 40 }, -- Apexis Excavation, Spires of Arak > Exarch's Refuge, Talador
 	[4736] = { [8] = 40 }, -- Wildwood Wash, Gorgrond > Skysea Ridge, Gorgrond
 	[4756] = { [1] = 40, [4] = 50, [7] = 40 }, -- Shattrath City, Talador > Fort Wrynn (Alliance), Talador
@@ -538,6 +569,7 @@ sim.PATH_SPEEDS = {
 	[5072] = { [1] = 45, [5] = 50 }, -- Zangarra, Talador > Vault of the Earth, Tanaan Jungle
 	[5088] = { [1] = 15, [2] = 30, [3] = 40, [4] = 50, [15] = 40, [16] = 30 }, -- Vault of the Earth, Tanaan Jungle > Elodor (Alliance), Shadowmoon Valley
 	[5090] = { [1] = 15, [2] = 30, [3] = 40, [4] = 50 }, -- The Iron Front, Tanaan Jungle > Fort Wrynn (Alliance), Talador
+	[5096] = { [10] = 45 }, -- The Iron Front, Tanaan Jungle > Zangarra, Talador
 	[5097] = { [11] = 30, [12] = 50 }, -- Aktar's Post, Tanaan Jungle > Wildwood Wash, Gorgrond
 	[5111] = { [8] = 35 }, -- Malo's Lookout, Tanaan Jungle > Aktar's Post, Tanaan Jungle
 	[5360] = { [1] = 30, [9] = 45, [10] = 50, [11] = 40, [12] = 30 }, -- Lorlathil, Val'sharah > Challiane's Terrace, Azsuna
@@ -581,19 +613,16 @@ sim.PATH_SPEEDS = {
 	[8674] = { [1] = 40, [3] = 50, [4] = 40 }, -- Zovaal's Grasp, Zereth Mortis > Antecedent Isle, Zereth Mortis
 	[8684] = { [1] = 50, [3] = 40 }, -- Sepulcher Of The First Ones, Zereth Mortis > Sepulcher Overlook, Zereth Mortis
 	[9353] = { [1] = 25, [3] = 40 }, -- Dragonscale Camp, Zaralek Cavern > Loamm, Zaralek Cavern
-	[9354] = { [1] = 25, [3] = 40 }, -- Valdrakken, Thaldraszus > Cascades Canyon, Ohn'ahran Plains
+	[9354] = { [1] = 40 }, -- Valdrakken, Thaldraszus > Cascades Canyon, Ohn'ahran Plains
 	[9355] = { [1] = 40, [3] = 30, [18] = 40 }, -- Cascades Canyon, Ohn'ahran Plains > The Throughway, Zaralek Cavern
 	[9356] = { [2] = 40 }, -- The Throughway, Zaralek Cavern > Loamm, Zaralek Cavern
-	[9358] = { [3] = 30, [14] = 30, [16] = 40 }, -- The Throughway, Zaralek Cavern > Cascades Canyon, Ohn'ahran Plains
-	[9374] = { [7] = 25 }, -- Dragonscale Camp, Zaralek Cavern > Old Loamm Road, Zaralek Cavern
+	[9358] = { [3] = 30 }, -- The Throughway, Zaralek Cavern > Cascades Canyon, Ohn'ahran Plains
+	[9359] = { [1] = 40 }, -- Cascades Canyon, Ohn'ahran Plains > Valdrakken, Thaldraszus
 	[9375] = { [8] = 25 }, -- Dragonscale Camp, Zaralek Cavern > Lookout Breach, Zaralek Cavern
 	[9376] = { [3] = 40 }, -- Old Loamm Road, Zaralek Cavern > Dragonscale Camp, Zaralek Cavern
 	[9377] = { [3] = 25, [21] = 40 }, -- Old Loamm Road, Zaralek Cavern > Old Loamm Road, Ohn'ahran Plains
-	[9378] = { [3] = 50 }, -- Old Loamm Road, Ohn'ahran Plains > Shady Sanctuary, Ohn'ahran Plains
-	[9379] = { [3] = 50 }, -- Old Loamm Road, Ohn'ahran Plains > Teerakai, Ohn'ahran Plains
-	[9380] = { [1] = 50 }, -- Teerakai, Ohn'ahran Plains > Old Loamm Road, Ohn'ahran Plains
 	[9382] = { [1] = 25 }, -- Old Loamm Road, Ohn'ahran Plains > Old Loamm Road, Zaralek Cavern
-	[9386] = { [3] = 25 }, -- Lookout Breach, Zaralek Cavern > Lookout Breach, Azure Span
+	[9386] = { [3] = 25, [21] = 40 }, -- Lookout Breach, Zaralek Cavern > Lookout Breach, Azure Span
 	[9751] = { [16] = 45, [17] = 40, [18] = 50 }, -- Gundargaz, The Ringing Deeps > Dornogal, Isle of Dorn
 	[9760] = { [10] = 62.5 }, -- Gundargaz, The Ringing Deeps > Dunelle's Kindness, Hallowfall
 	[9761] = { [1] = 43.75, [4] = 37.5, [5] = 31.25, [6] = 62.5, [7] = 100, [9] = 62.5, [10] = 43.75, [15] = 55, [16] = 35, [21] = 30 }, -- Dornogal, Isle of Dorn > Gundargaz, The Ringing Deeps
@@ -620,6 +649,7 @@ sim.PATH_RAMPS = {
 	[4446] = { takeoff = { 30, 30 }, landing = { 40, 30 } }, -- The Ring of Trials, Nagrand > Shattrath City, Talador
 	[4447] = { takeoff = { 30, 30 }, landing = { 40, 30 } }, -- Shattrath City, Talador > The Ring of Trials, Nagrand
 	[4483] = { takeoff = { 30, 30 }, landing = { 30 } }, -- Exile's Rise, Shadowmoon Valley > Terokkar Refuge, Talador
+	[4491] = { landing = { 40, 40, 30 } }, -- Zangarra, Talador > Lunarfall (Alliance), Shadowmoon Valley
 	[4542] = { takeoff = { 30, 30, 40, 40 } }, -- Apexis Excavation, Spires of Arak > Exarch's Refuge, Talador
 	[4543] = { takeoff = { 15, 30, 40 } }, -- Stormshield (Alliance), Ashran > Wildwood Wash, Gorgrond
 	[4689] = { takeoff = { 40, 40, 40 } }, -- Bloodmaul Slag Mines, Frostfire Ridge > Throne of the Elements, Nagrand
@@ -644,6 +674,7 @@ sim.PATH_RAMPS = {
 	[5079] = { takeoff = { 15, 30, 40 }, landing = { 40, 30 } }, -- Bastion Rise, Gorgrond > The Iron Front, Tanaan Jungle
 	[5090] = { landing = { 40, 30 } }, -- The Iron Front, Tanaan Jungle > Fort Wrynn (Alliance), Talador
 	[5094] = { takeoff = { 15, 30, 40 }, landing = { 45, 40, 30 } }, -- Vault of the Earth, Tanaan Jungle > Zangarra, Talador
+	[5096] = { takeoff = { 15, 30, 40 } }, -- The Iron Front, Tanaan Jungle > Zangarra, Talador
 	[5097] = { landing = { 40, 20 } }, -- Aktar's Post, Tanaan Jungle > Wildwood Wash, Gorgrond
 	[5108] = { takeoff = { 15, 30, 40, 45 }, landing = { 40, 30 } }, -- Sha'naari Refuge, Tanaan Jungle > Vault of the Earth, Tanaan Jungle
 	[5111] = { takeoff = { 15, 35, 40 }, landing = { 25 } }, -- Malo's Lookout, Tanaan Jungle > Aktar's Post, Tanaan Jungle
@@ -747,10 +778,7 @@ sim.PATH_RAMPS = {
 	[8674] = { takeoff = { 30 } }, -- Zovaal's Grasp, Zereth Mortis > Antecedent Isle, Zereth Mortis
 	[9353] = { takeoff = { 25 }, landing = { 25 } }, -- Dragonscale Camp, Zaralek Cavern > Loamm, Zaralek Cavern
 	[9354] = { takeoff = { 25, 25 } }, -- Valdrakken, Thaldraszus > Cascades Canyon, Ohn'ahran Plains
-	[9356] = { landing = { 25 } }, -- The Throughway, Zaralek Cavern > Loamm, Zaralek Cavern
-	[9374] = { takeoff = { 25, 25 } }, -- Dragonscale Camp, Zaralek Cavern > Old Loamm Road, Zaralek Cavern
 	[9375] = { takeoff = { 25, 25 } }, -- Dragonscale Camp, Zaralek Cavern > Lookout Breach, Zaralek Cavern
-	[9376] = { landing = { 25 } }, -- Old Loamm Road, Zaralek Cavern > Dragonscale Camp, Zaralek Cavern
 	[9590] = { takeoff = { 18.75, 25, 37.5 }, landing = { 31.25 } }, -- Weaver's Lair, Azj-Kahet > Faerin's Advance, Azj-Kahet
 	[9591] = { takeoff = { 30, 30, 40 }, landing = { 40, 25 } }, -- Faerin's Advance, Azj-Kahet > Weaver's Lair, Azj-Kahet
 	[9618] = { takeoff = {} }, -- Dornogal, Isle of Dorn > Freywold Village, Isle of Dorn
