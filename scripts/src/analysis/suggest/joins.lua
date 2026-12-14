@@ -1,13 +1,14 @@
 -- How the game flies past a taxi node where the simulation does it another way: `NODE_JOINS` and `RETRACE_EXCEPTIONS`, and where the bar shows a taxi node that is flown past: `NODE_STOPS`.
 
 local DIVERGE_SLACK_SECONDS = 1 -- seconds after the last sample on the track of the flight that landed that the last point of the path arriving can be passed, as the routes divide somewhere before the next sample
-local JOIN_MIN_YARDS = 50 -- yards the distance the simulation flies must get closer to what a flight flew before another way of flying past a taxi node is suggested
-local JOIN_MIN_SECONDS = 3 -- seconds a flight must get closer to its estimate before another way of flying past a taxi node is suggested
+local JOIN_MIN_SECONDS = 0.5 -- seconds the paths of the flights must get closer, in all, for the way they flew past a taxi node to be suggested (the samples of a flight are a second apart)
+local JOIN_TRIM_POINTS = 2 -- points at each end of the way the flights flew past a taxi node that it is also tried without
+local JOIN_YARDS = 10 -- yards the distance the simulation flies can get further from what a flight flew for that
 local CHECKPOINT_MIN_YARDS = 40 -- yards the flight is from where the simulation reaches the taxi node, for the way the flights flew it to be suggested for that even where the seconds are not far off
 local OFFSET_MIN_SECONDS = 3 -- seconds a stop that was asked for later than the bar shows it still landed, for the bar to show it later
 local STOP_MIN_GAP_SECONDS = 3 -- seconds a taxi node has to be after the one before it on the bar, for a stop that moves it to be suggested
 local STOP_MIN_SECONDS = 3 -- seconds a taxi node is moved on the timeline by for it to be suggested
-local CHECKPOINT_MAX_SECONDS = 0.5 -- seconds each flight can get further from its estimate for that
+local CHECKPOINT_MAX_SECONDS = 0.5 -- seconds the paths of each flight can get further off for that
 
 ---Where a flight left the track of a flight that landed at a taxi node.
 ---@class SuggestLeft
@@ -67,25 +68,6 @@ return function(ctx, common)
 		return ofNode
 	end
 
-	-- the taxi nodes a flight went past in the order it flew them, which includes the ones the game did not give as part of the route (a taxi node that is not shown on the map but is flown past)
-	---@param record FlightRecord
-	---@return number[]
-	local function flownNodes(record)
-		local route = record.route or {}
-		local nodes = { route[1] } ---@type number[]
-		for i = 1, #route - 1 do
-			local trip = record.trips and record.trips[i]
-			if trip and #trip >= 2 then
-				for k = 2, #trip do
-					nodes[#nodes + 1] = trip[k]
-				end
-			else
-				nodes[#nodes + 1] = route[i + 1]
-			end
-		end
-		return nodes
-	end
-
 	-- the taxi nodes that were flown past, by the paths the flights arrived and left by
 	---@param analyses FlightAnalysis[]
 	---@return table<string, SuggestJoin> byKey
@@ -94,8 +76,10 @@ return function(ctx, common)
 		local byKey, order = {}, {} ---@type table<string, SuggestJoin>, string[]
 		local findDivergence, findWindow = dofile(ctx.dir .. "/src/analysis/diverge.lua")(analyses)
 		for _, a in ipairs(analyses) do
-			local route = flownNodes(a.record)
-			if not a.incomplete and #a.track >= 2 and a.record.area and a:geometry() then
+			local geometry = a:geometry()
+			if not a.incomplete and #a.track >= 2 and a.record.area and geometry then
+				-- with the taxi nodes the game did not give as part of the route (not shown on the map, but flown past)
+				local route = a:flownNodes()
 				for k = 2, #route - 1 do
 					local from, node, to = route[k - 1], route[k], route[k + 1]
 					local arriving = a.data.paths[from] and a.data.paths[from][node]
@@ -145,24 +129,61 @@ return function(ctx, common)
 		return byKey, order
 	end
 
-	-- how far off the flights are with the joins the simulation has now
+	-- Has the simulation fly past the two ends of a path the way the flights that flew the path past them did, where all of them flew it one way.
+	---@param lib TaxiTimerLib-1.0
+	---@param analyses FlightAnalysis[]
+	---@param from number
+	---@param to number
+	---@return fun() restore
+	function joins.flownAtEnds(lib, analyses, from, to)
+		local restores = {} ---@type (fun())[]
+		local byKey, order = collectJoins(analyses)
+		for _, key in ipairs(order) do
+			local join = byKey[key]
+			if (join.node == from and join.to == to) or (join.node == to and join.from == from) then
+				local seen, flights = next(join.seen)
+				local last, first = (seen or ""):match("^(%d+), (%d+)$")
+				if flights == #join.flights and last and tonumber(last) > 1 then
+					restores[#restores + 1] = override(lib.Sim, "NODE_JOINS", join.node, withJoin(lib.Sim.NODE_JOINS, join.node, join.from, join.to, { tonumber(last), tonumber(first) }))
+				end
+			end
+		end
+		return function()
+			for i = #restores, 1, -1 do
+				restores[i]()
+			end
+		end
+	end
+
+	-- how far the distance the simulation flies is from what the flights flew, with the joins the simulation has now
 	---@param lib TaxiTimerLib-1.0
 	---@param flights FlightAnalysis[]
-	---@return number seconds
-	---@return number yards How far the distance the simulation flies is from what was flown.
-	local function offBy(lib, flights)
-		local total, yards = 0, 0
+	---@return number yards
+	local function yardsOff(lib, flights)
+		local yards = 0
 		for _, a in ipairs(flights) do
 			local nodes = {} ---@type TaxiTimerLib-1.0_TaxiRouteNode[]
 			for i, id in ipairs(a.record.route) do
 				nodes[i] = { nodeID = id }
 			end
 			local geometry = lib.GetFlightGeometry(nodes, nil, nil, a.record.trips)
-			local info = lib.GetFlightInfoFromGeometry(geometry, a.record.area, a.record.speedModifier)
-			total = total + (info and abs(a.actual - a.jumpTime - info.duration) or 0)
 			yards = yards + (a.hasOverride and 0 or abs(a.travelled - geometry.distance))
 		end
-		return total, yards
+		return yards
+	end
+
+	-- The seconds the paths of the flights are off by, in all, with the joins the simulation has now.
+	-- All of the paths of a flight, as a join moves where the simulation flies and a path it no longer flies near the flight is not one that got closer.
+	---@param flights FlightAnalysis[]
+	---@return number seconds
+	---@return number whole What the flights are off by as a whole, in all.
+	local function pathsOff(flights)
+		local seconds, all = 0, 0
+		for _, a in ipairs(flights) do
+			local paths, whole = a:pathsOff()
+			seconds, all = seconds + (paths or whole or 0), all + (whole or 0)
+		end
+		return seconds, all
 	end
 
 	-- how far the flights were from where the simulation reaches a taxi node, which is the checkpoint of the bar, as the sum of the yards at the closest the flight came to it
@@ -203,11 +224,12 @@ return function(ctx, common)
 	---@param lines string[]
 	---@param kept (fun())[] What puts back the changes that are suggested, they stay while the rest is looked at so two changes for the same flight are not both suggested for what one of them does.
 	---@param excepted table<number, boolean> The taxi nodes that were suggested for `RETRACE_EXCEPTIONS`.
+	---@param candidates string[] The lines for what was flown where that is too little to suggest on its own.
 	---@return number now How far off the flights are now, in seconds.
 	---@return number? with And with what was flown.
 	---@return number[]? has The join the sim file has.
 	---@return string name
-	local function suggestJoin(lib, join, lines, kept, excepted)
+	local function suggestJoin(lib, join, lines, kept, excepted, candidates)
 		local node, from, to = join.node, join.from, join.to
 		local count = #join.flights
 		local has = lib.Sim.NODE_JOINS[node] and lib.Sim.NODE_JOINS[node][from] and lib.Sim.NODE_JOINS[node][from][to]
@@ -222,21 +244,45 @@ return function(ctx, common)
 			end
 		end
 
-		local now, nowYards = offBy(lib, join.flights)
+		local nowYards = yardsOff(lib, join.flights)
+		local now, nowWhole = pathsOff(join.flights)
 		local nowAway = checkpointAway(lib, join.flights, node, join.leaves)
 		local nowTrack = checkpointAway(lib, join.flights, node, {})
 		local with ---@type number?
+		-- a path arriving that is left at its first point would put the taxi node where the one before it is on the bar
+		if flown and flown:match("^1, ") then
+			flown = nil
+		end
+		-- the points at the end of what was seen can be ones the flight only came near on its way past, so it is tried without them too
+		if flown then
+			local seenLast, seenFirst = flown:match("^(%d+), (%d+)$")
+			local data = join.flights[1].data
+			local leaving = data.pathPoints[data.paths[node][to]]
+			local best = math.huge
+			for trim = 0, (JOIN_TRIM_POINTS + 1) ^ 2 - 1 do
+				local last, first = tonumber(seenLast) - trim % (JOIN_TRIM_POINTS + 1), tonumber(seenFirst) + math.floor(trim / (JOIN_TRIM_POINTS + 1))
+				if last > 1 and first <= #leaving then
+					local restore = override(lib.Sim, "NODE_JOINS", node, withJoin(lib.Sim.NODE_JOINS, node, from, to, { last, first }))
+					local seconds = pathsOff(join.flights)
+					restore()
+					if seconds < best - (trim > 0 and JOIN_MIN_SECONDS or 0) then
+						best, flown = seconds, format("%d, %d", last, first)
+					end
+				end
+			end
+		end
 		if flown and not (has and format("%d, %d", has[1], has[2]) == flown) then
 			local last, first = flown:match("^(%d+), (%d+)$")
 			local flownJoin = withJoin(lib.Sim.NODE_JOINS, node, from, to, { tonumber(last), tonumber(first) })
 			local restore = override(lib.Sim, "NODE_JOINS", node, flownJoin)
-			local withYards
-			with, withYards = offBy(lib, join.flights)
+			local withYards = yardsOff(lib, join.flights)
+			local withWhole
+			with, withWhole = pathsOff(join.flights)
 			local withAway = checkpointAway(lib, join.flights, node, join.leaves)
 			local withTrack = checkpointAway(lib, join.flights, node, {})
 			restore()
-			-- the flights have to get closer both in how long they take and in how far they fly, or it makes up for something else that is off
-			local closer = now - with >= JOIN_MIN_SECONDS * count and nowYards - withYards >= JOIN_MIN_YARDS * count
+			-- the paths of the flights have to get closer, and the flights not be further off as a whole or fly further from what they flew, or it makes up for something else that is off
+			local closer = now - with >= JOIN_MIN_SECONDS and withWhole <= nowWhole + JOIN_MIN_SECONDS and withYards - nowYards <= JOIN_YARDS * count
 			-- or the taxi node is reached where the flights were not and now is where they were, with the time not worse
 			-- where the route divides before the taxi node it is the track of the flights that says so, a stop is what puts the taxi node where it divides
 			if not (nowAway >= CHECKPOINT_MIN_YARDS * count and withAway < CHECKPOINT_MIN_YARDS * count) then
@@ -247,7 +293,7 @@ return function(ctx, common)
 			local excepts = false
 			if join.whole == count and closer and not lib.Sim.RETRACE_EXCEPTIONS[node] then
 				local restoreException = override(lib.Sim, "RETRACE_EXCEPTIONS", node, true)
-				excepts = offBy(lib, join.flights) - with < count
+				excepts = pathsOff(join.flights) - with < JOIN_MIN_SECONDS
 				restoreException()
 			end
 			if excepts then
@@ -259,18 +305,19 @@ return function(ctx, common)
 				lines[#lines + 1] = format("      %d flight%s from %s to %s, %.0f sec closer each with it", count, plural, join.flights[1].data.nodeName(from), join.flights[1].data.nodeName(to), (now - with) / count)
 			elseif closer or reached then
 				kept[#kept + 1] = override(lib.Sim, "NODE_JOINS", node, flownJoin)
-				local because = closer and format("%.0f sec closer each with it", (now - with) / count) or format("the taxi node is reached %.0f yd from the flights without it and %.0f yd with it", nowAway / count, withAway / count)
+				local because = closer and format("%.1f sec closer each with it on their paths", (now - with) / count) or format("the taxi node is reached %.0f yd from the flights without it and %.0f yd with it", nowAway / count, withAway / count)
 				lines[#lines + 1] = format("    %s NODE_JOINS:    [%d] = { [%d] = { [%d] = { %s } } }, -- %s (%d flight%s, %s%s)", has and "change in" or "add to", node, from, to, flown, name, count, plural, because, common.thinNote(count))
+			elseif with < now - 0.05 then
+				candidates[#candidates + 1] = format("    %s NODE_JOINS:    [%d] = { [%d] = { [%d] = { %s } } }, -- %s (%d flight%s, %.1f sec closer each with it, %s)", has and "change in" or "add to", node, from, to, flown, name, count, plural, (now - with) / count, common.SMALL)
 			end
-		elseif has then
-			-- the simulation may fly it right without the entry by now
+		elseif has and not flown then
+			-- the flights do not show how they flew it, so the entry has to bring them closer to stay
 			local restore = override(lib.Sim, "NODE_JOINS", node, withJoin(lib.Sim.NODE_JOINS, node, from, to, nil))
-			local without = offBy(lib, join.flights)
+			local without = pathsOff(join.flights)
 			local withoutAway = checkpointAway(lib, join.flights, node, join.leaves)
 			local withoutTrack = checkpointAway(lib, join.flights, node, {})
 			restore()
-			-- it is also needed where the taxi node would be reached somewhere the flights were not
-			if without - now < JOIN_MIN_SECONDS * count and withoutAway - nowAway < CHECKPOINT_MIN_YARDS * count and withoutTrack - nowTrack < CHECKPOINT_MIN_YARDS * count then
+			if without - now < JOIN_MIN_SECONDS and withoutAway - nowAway < CHECKPOINT_MIN_YARDS * count and withoutTrack - nowTrack < CHECKPOINT_MIN_YARDS * count then
 				kept[#kept + 1] = override(lib.Sim, "NODE_JOINS", node, withJoin(lib.Sim.NODE_JOINS, node, from, to, nil))
 				lines[#lines + 1] = format("    remove from NODE_JOINS:    [%d] = { [%d] = { [%d] = ... } } -- %s (the %d flight%s past it are as close without it%s)", node, from, to, name, count, plural, common.thinNote(count))
 			end
@@ -550,9 +597,10 @@ return function(ctx, common)
 	---@param analyses FlightAnalysis[]
 	---@param list boolean If every taxi node that was flown past is listed.
 	---@return string[] lines
+	---@return string[] candidates What was flown where that is too little to suggest on its own.
 	function joins.suggest(lib, analyses, list)
 		local byKey, order = collectJoins(analyses)
-		local lines = {}
+		local lines, candidates = {}, {} ---@type string[], string[]
 		local kept = {} ---@type (fun())[]
 		local excepted = {} ---@type table<number, boolean>
 		if list then
@@ -561,7 +609,7 @@ return function(ctx, common)
 		end
 		for _, key in ipairs(order) do
 			local join = byKey[key]
-			local now, with, has, name = suggestJoin(lib, join, lines, kept, excepted)
+			local now, with, has, name = suggestJoin(lib, join, lines, kept, excepted, candidates)
 			if list then
 				local count = #join.flights
 				local seen = {}
@@ -587,7 +635,7 @@ return function(ctx, common)
 		for i = #kept, 1, -1 do
 			kept[i]()
 		end
-		return lines
+		return lines, candidates
 	end
 
 	---One flight that passed a taxi node where the game could cut a stretch.

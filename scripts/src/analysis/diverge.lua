@@ -96,8 +96,9 @@ return function(analyses)
 			if info and ended then
 				local asked = a.record.early - a.start
 				-- the taxi node it was meant for is the next one when it was asked, going by when the flight lands at them
+				-- no flight lands where it goes from one layer of the map to another
 				for k = 2, #checkpoints - 1 do
-					if checkpoints[k].landTime > asked then
+					if checkpoints[k].landTime > asked and not checkpoints[k].transit then
 						local key = format("%d %d %d", checkpoints[k].nodeID, checkpoints[k - 1].nodeID, checkpoints[k + 1].nodeID)
 						if ended == k then
 							landed[key] = math.max(landed[key] or -math.huge, asked)

@@ -1,7 +1,5 @@
 -- The details of a single flight, for `--flight=N` and `--all`.
 
-local STOP = 0x2 -- the flag of a point that is a stop
-
 ---A stretch of a flight that was flown at the same speed.
 ---@class FlightStretch
 ---@field start number Seconds since we took off.
@@ -21,7 +19,7 @@ return function(ctx, class)
 	local format, concat = string.format, table.concat
 	local abs, max, min = math.abs, math.max, math.min
 	local INF = util.INF
-	local hypot, hasFlag, clock = util.hypot, util.hasFlag, util.clock
+	local hypot, clock = util.hypot, util.clock
 
 	---@alias FlightReportAdd fun(text: string)
 
@@ -152,7 +150,7 @@ return function(ctx, class)
 	---@param used table<number, boolean>
 	local function reportPointsSkipped(self, add, used)
 		local d = self.data
-		local route = self.record.route or {}
+		local route = self:flownNodes()
 		local flown, skipped = {}, 0
 		for i = 1, #route - 1 do
 			local destinations = d.paths[route[i]]
@@ -227,6 +225,16 @@ return function(ctx, class)
 			local info = perPath[path]
 			add(format("    path %s: %.1f sec, %.0f yd seen from above, %.2f yd/sec on average (%.2f to %.2f)", path ~= 0 and tostring(path) or "?", info.time, info.yards, info.time > 0 and info.weighted / info.time or 0, info.min, info.max))
 		end
+		-- where the time goes against the simulation as it is now, which is what a change is judged by
+		local legs, rest = self:legs()
+		for _, leg in ipairs(legs or {}) do
+			if leg.seen > 0 then
+				add(format("    path %d took %+.1f sec against the %.1f sec the simulation gives now (%s)", leg.path, leg.seen - leg.sim, leg.sim, d.pathName(leg.path) or "?"))
+			end
+		end
+		if rest and abs(rest) >= 0.05 then
+			add(format("    the rest of the flight took %+.1f sec against the simulation (what was not seen on a path)", rest))
+		end
 	end
 
 	---@param self FlightAnalysis
@@ -273,7 +281,7 @@ return function(ctx, class)
 		local stops, stopOrder = {}, {}
 		for i, id in ipairs(points) do
 			local p = d.points[id]
-			if p and hasFlag(p.flags, STOP) and p.delay ~= 0 then
+			if p and d.lib.IsStopPoint(p) then
 				stops[i] = 0
 				stopOrder[#stopOrder + 1] = i
 			end

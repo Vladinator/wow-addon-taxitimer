@@ -55,6 +55,7 @@
 ---@field travelled2D number
 ---@field travelled number Yards flown going by the speed the game reported.
 ---@field routeMaps table<number, boolean> The maps the points of the flight are on.
+---@field sharedMaps table<number, table<number, boolean>> The maps of two points after each other that the flight flies between.
 ---@field start number Seconds since clicked we took off.
 ---@field end_ number Seconds since clicked we landed.
 ---@field uncertainty number Seconds the actual time can be off by.
@@ -65,7 +66,7 @@
 ---@field _observed? { paths: table<number, PathObservation>, intervals: FlownStretch[] }
 
 ---@param ctx AnalysisContext
----@return { new: fun(index: number, record: FlightRecord, data: TaxiData, near: number, far: number): FlightAnalysis }
+---@return { new: (fun(index: number, record: FlightRecord, data: TaxiData, near: number, far: number): FlightAnalysis), findFineSpeeds: fun(flights: FlightAnalysis[]) }
 return function(ctx)
 	local util = ctx.util
 	local format, concat = string.format, table.concat
@@ -76,6 +77,11 @@ return function(ctx)
 	local STALL_SECONDS = 3 -- seconds a flight can stand still at the end before it is a wait for the server and not the landing
 	local MAX_STILL_SECONDS = 20 -- seconds a flight can stand still in one go before the game is seen as having lost it (stops along the way are a few seconds)
 	local MAX_HANG_SECONDS = 4 -- seconds the game can go without a sample on one map before the time of the flight is not trusted (a loading screen is between two maps)
+	local SPEED_STEP = 5 -- the speeds of the game are to the nearest 5
+	local FINE_STEP = 6.25 -- on some taxi maps a speed can also be a quarter more than one of those (37.5 and 62.5 for 30 and 50)
+	local FINE_YARDS = 0.5 -- yards per second a flown speed can be from one of those to be one
+	local FINE_SHARE = 0.02 -- share of the time flown on a taxi map that is at such speeds for the map to have them
+	local JOIN_UNSEEN_POINTS = 2 -- points of a path in a row a flight can go unseen at while loading another map and still be on the path
 
 	---@class FlightAnalysis
 	local Flight = {}
@@ -113,17 +119,25 @@ return function(ctx)
 			travelled2D = 0,
 			travelled = 0, -- yards flown going by the speed the game reported
 			routeMaps = {}, -- [map] = true for the maps the points of the flight are on
+			sharedMaps = {}, -- [map] = { [map] = true } for the maps of two points after each other that the flight flies between
 			start = 0,
 			end_ = 0,
 			uncertainty = 0,
 			actual = 0,
 			estimate = 0,
 		}, Flight)
+		local previous ---@type TaxiDataPoint?
 		for _, id in ipairs(record.points or {}) do
 			local point = data.points[id]
 			if point then
 				self.routeMaps[point.map] = true
+				if previous and previous.map ~= point.map and data.lib.FliesBetween(previous, point) then
+					self.sharedMaps[previous.map] = self.sharedMaps[previous.map] or {}
+					self.sharedMaps[point.map] = self.sharedMaps[point.map] or {}
+					self.sharedMaps[previous.map][point.map], self.sharedMaps[point.map][previous.map] = true, true
+				end
 			end
+			previous = point
 		end
 		self:buildTrack()
 		self:buildTimes()
@@ -133,11 +147,12 @@ return function(ctx)
 
 	-- if a position the game gave us on one map can be compared to a point on another
 	-- the game can be on a map of its own that shares its positions with the map the points are on (like Tanaan Jungle and Draenor), which it can not be if the flight has points on that map as well
+	-- unless the flight flies from the one map to the other, which share their positions then
 	---@param seen number
 	---@param map number
 	---@return boolean
 	function Flight:sameMap(seen, map)
-		return seen == map or not self.routeMaps[seen]
+		return seen == map or not self.routeMaps[seen] or (self.sharedMaps[seen] ~= nil and self.sharedMaps[seen][map] == true)
 	end
 
 	function Flight:buildTrack()
@@ -557,18 +572,29 @@ return function(ctx)
 			return
 		end
 		-- the points of the path arriving are passed one after the other until the first one we did not pass
+		-- a flight that was loading another map was not seen at the points it passed then, so those do not end it
+		-- a flight that cut the corner onto the path can pass one of its first points on the way: the most points in a row are the ones it flew
 		local last, t = nil, -INF
+		local run, missed = 0, 0
+		local most, mostLast, mostT = 0, nil, t ---@type number, number?, number
 		for i = 1, #arrivingPoints do
 			local passed = self:passedAt(data.points[arrivingPoints[i]], t)
 			if passed and until_ and passed > until_ then
 				passed = nil
 			end
 			if passed then
-				last, t = i, passed
+				last, t, run, missed = i, passed, run + 1, 0
+				if run > most then
+					most, mostLast, mostT = run, last, t
+				end
 			elseif last then
-				break
+				missed = missed + 1
+				if self.jumpTime == 0 or missed > JOIN_UNSEEN_POINTS then
+					run = 0
+				end
 			end
 		end
+		last, t = mostLast, mostT
 		if not last then
 			return
 		end
@@ -595,7 +621,7 @@ return function(ctx)
 			return
 		end
 		lines[#lines + 1] = format("distance: flew %.0f yd %s than the simulation flies (%.0f against %.0f), %.1f sec at %.0f yd/sec", abs(yards), yards < 0 and "less" or "more", self.travelled, geometry.distance, abs(yards) / info.areaSpeed, info.areaSpeed)
-		local route = self.record.route or {}
+		local route = self:flownNodes()
 		for k = 2, #route - 1 do
 			local from, node, to = route[k - 1], route[k], route[k + 1]
 			local arriving = data.paths[from] and data.paths[from][node]
@@ -620,6 +646,8 @@ return function(ctx)
 		local data = self.data
 		local scale = self.lib.TAXI_SPEED_SCALE
 		local _, intervals = self:observe()
+		-- both are the speeds of the sim file, before the share of a path the flight has flown on from
+		local shares = self.lib.GetPathShares(info.points)
 		local byPath, order = {}, {} ---@type table<number, { observed: number, predicted: number, flown: table<number, boolean>, used: table<number, boolean> }>, number[]
 		for i, interval in ipairs(intervals) do
 			local step = info.steps[i]
@@ -630,10 +658,11 @@ return function(ctx)
 					byPath[interval.path] = path
 					order[#order + 1] = interval.path
 				end
-				path.observed = path.observed + interval.yards / (interval.speed * scale)
+				local share = shares[interval.path] or 1
+				path.observed = path.observed + interval.yards / (interval.speed * scale * share)
 				path.predicted = path.predicted + step.distance / step.speed
 				path.flown[interval.speed] = true
-				path.used[util.round(step.speed / scale / 5) * 5] = true
+				path.used[util.round(step.speed / scale / share / 5) * 5] = true
 			end
 		end
 		for _, id in ipairs(order) do
@@ -708,12 +737,57 @@ return function(ctx)
 		return util.weightedMedian(weights)
 	end
 
-	-- the speed to the nearest 5 the game appears to have set (40 is flown at 40.33)
+	-- the speed as the sim file has it
+	---@param speed number
+	---@return number
+	function Flight:simSpeed(speed)
+		-- what makes the flight path mount fly faster (like Frequent Flier) is not part of the speeds of the sim file
+		return speed / self.lib.TAXI_SPEED_SCALE / (self.record.speedModifier or 1)
+	end
+
+	-- the speed the game appears to have set (40 is flown at 40.33)
 	---@param speed number
 	---@return number
 	function Flight:roundSpeed(speed)
-		-- what makes the flight path mount fly faster (like Frequent Flier) is not part of the speeds of the sim file
-		return floor(speed / self.lib.TAXI_SPEED_SCALE / (self.record.speedModifier or 1) / 5 + 0.5) * 5
+		speed = self:simSpeed(speed)
+		local rounded = floor(speed / SPEED_STEP + 0.5) * SPEED_STEP
+		local area = self.record.area
+		if area and self.data.fineSpeeds[area] then
+			local fine = floor(speed / FINE_STEP + 0.5) * FINE_STEP
+			if abs(speed - fine) < abs(speed - rounded) then
+				return fine
+			end
+		end
+		return rounded
+	end
+
+	-- Finds the taxi maps the flights fly speeds between the ones to the nearest 5 on, for `roundSpeed`.
+	---@param flights FlightAnalysis[]
+	function Flight.findFineSpeeds(flights)
+		local all, fine = {}, {} ---@type table<TaxiData, table<number, number>>, table<TaxiData, table<number, number>>
+		for _, a in ipairs(flights) do
+			local area = a.record.area
+			if area then
+				all[a.data], fine[a.data] = all[a.data] or {}, fine[a.data] or {}
+				a.data.fineSpeeds = {}
+				for j = 2, #a.track do
+					local step = a.steps[j]
+					if step.kind == "move" then
+						local speed = a:simSpeed(step.speed)
+						local near = floor(speed / FINE_STEP + 0.5) * FINE_STEP
+						all[a.data][area] = (all[a.data][area] or 0) + step.dt
+						if abs(speed - near) <= FINE_YARDS and near % SPEED_STEP ~= 0 then
+							fine[a.data][area] = (fine[a.data][area] or 0) + step.dt
+						end
+					end
+				end
+			end
+		end
+		for data, seconds in pairs(all) do
+			for area, total in pairs(seconds) do
+				data.fineSpeeds[area] = (fine[data][area] or 0) >= total * FINE_SHARE or nil
+			end
+		end
 	end
 
 	--

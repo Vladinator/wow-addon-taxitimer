@@ -91,5 +91,42 @@ do
   sim.PATH_SPEEDS[path], sim.PATH_RAMPS[path] = keepSpeeds, keepRamps
 end
 
+-- a flight that flies on from a path with a share flies the rest at that share of the speeds, one that ends on it is not changed
+do
+  local sim = lib.Sim
+  local info = checkpointsOf({ 2, 6, 8 })
+  local first, second = info.points[1].pathId, info.points[#info.points].pathId
+  local alone = checkpointsOf({ 2, 6 }).duration
+  local rest = 0
+  for i, step in ipairs(info.steps) do
+    if info.points[i].pathId == second then rest = rest + step.distance / step.speed end
+  end
+  sim.PATH_SHARES[first] = 0.8
+  check(math.abs(checkpointsOf({ 2, 6, 8 }).duration - (info.duration - rest + rest / 0.8)) < 0.01, "the path after one with a share is flown at that share of its speeds")
+  check(math.abs(checkpointsOf({ 2, 6 }).duration - alone) < 0.01, "and a flight that ends on the path is as it was")
+  check(lib.GetPathShares(info.points)[first] == 1 and lib.GetPathShares(info.points)[second] == 0.8, "the share is of the paths after it")
+  sim.PATH_SHARES[first] = nil
+end
+
+-- two maps that share their positions are flown between, a map change far apart and a teleport are not
+do
+  local here = { map = 2454, x = -1453, y = 3845, z = 392, flags = 8 }
+  check(lib.FliesBetween(here, { map = 2444, x = -1432, y = 3868, z = 396 }), "a point on another map a few yards on is flown to")
+  check(not lib.FliesBetween(here, { map = 2444, x = -1432, y = 4500, z = 396 }), "one far away on another map is not")
+  check(not lib.FliesBetween({ map = 2454, x = -1453, y = 3845, z = 392, flags = 1 }, { map = 2454, x = -1432, y = 3868, z = 396 }), "nor is the point after a teleport")
+end
+
+-- a taxi node with a join is flown past as the join says: no point of it is skipped for being near the taxi node
+do
+  local sim = lib.Sim
+  local arriving, leaving = #checkpointsOf({ 2, 6 }).points, #checkpointsOf({ 6, 8 }).points
+  local keep = sim.NODE_JOINS[6]
+  sim.NODE_JOINS[6] = { [2] = { [8] = { arriving, 1 } } }
+  check(#checkpointsOf({ 2, 6, 8 }).points == arriving + leaving, "all of both paths is flown where the join says so")
+  sim.NODE_JOINS[6] = { [2] = { [8] = { arriving - 3, 4 } } }
+  check(#checkpointsOf({ 2, 6, 8 }).points == arriving + leaving - 6, "and from and to the points it gives where it does not")
+  sim.NODE_JOINS[6] = keep
+end
+
 print(failures == 0 and "all good" or (failures .. " checks failed"))
 return failures

@@ -40,15 +40,16 @@ Options:
 	--route=IDS     what the simulation says about a route (the ids of its taxi nodes in the order they are flown, like 2,6,8): how long it takes, where each taxi node is on the bar and when the flight lands at it after a stop, without needing a flight of it
 	--compare=N,M   how far apart flights N and M were at the same seconds after take off, and when they left each other, to see where two flights that begin the same way go different ways
 	--joins         list every taxi node that was flown past with the points that were flown there, to see where the simulation flies past a node another way than the game
-	--thin          with --apply, also write the suggestions that go by one flight (they say so, and are held back as they are only as good as that flight, unless a flight would end up further off without one)
 	--prune[=MAP]   look at the entries of the sim file for single paths (PATH_SPEEDS and PATH_RAMPS) and suggest taking out the ones the flights do not need, for one taxi map or all of them (in place of the other suggestions, run the analysis again after)
-	--check         check the simulation against the baseline (`data/baseline.lua`, the seconds it was off by for every flight when it was accepted as good) in place of the analysis: it fails (exit code 1) if a flight is more than the tolerance worse or more flights are off by the worst seconds, and says which, so a change that makes timers worse is found before it is accepted
+	--check         check the simulation against the baseline (`data/baseline.lua`, the seconds it was off by for every flight when it was accepted as good) in place of the analysis: it fails (exit code 1) if the paths of a flight are more than the tolerance further off in all (the whole flight where its paths were not seen), and says which, so a change that makes timers worse is found before it is accepted
 	--update-baseline make what the simulation does now the baseline (after a change that was looked into and is good)
 	--tolerance=S   the seconds a flight can get worse by for --check (default 1)
 	--baseline=FILE the file the baseline is kept in (default is `data/baseline.lua` next to this script)
 	--audit         make the entries of the sim files for single taxi nodes and paths again from the flights alone (in a copy, the sim files are not changed) and list the ones that differ, in place of the analysis: what was written by hand, what the analysis no longer makes, and what the flights do not need, each with what its flights are off by with and without it
 	--only=NAME     only look at the flights recorded on this game (mainline, forever, classic or vanilla)
 	--apply         write the suggested changes to the sim file, and analyze again until there is nothing left to change (the suggestions that need more flights are shown and left out)
+	--routine       all of what is done after flying, in one run: --apply, then the check against the baseline (which is updated when nothing is worse), the audit, a summary of the new flights, and the list of flights that would settle what is left with what the audit found
+	After the suggestions it lists the flights that would settle what is left, each a route that is not recorded yet (a recorded route flown again shows nothing new). With --apply the list is kept in `data/todo.lua`, and the next time it says what the new flights settled.
 	--archive=FILE  the file every flight is kept in (default is `data/recordings.lua` next to this script)
 	--no-archive    only look at the flights of the saved variables, and do not keep them
 	--keep-old      also use the flights from before the game changed how their route or taxi map is flown
@@ -91,6 +92,10 @@ local printRoute = dofile(scriptDir .. "/src/analysis/route.lua")(loadData)
 local printCompare = dofile(scriptDir .. "/src/analysis/compare.lua")()
 local checkBaseline = dofile(scriptDir .. "/src/analysis/check.lua")(ctx)
 local audit = dofile(scriptDir .. "/src/analysis/audit.lua")(ctx)
+local todo = dofile(scriptDir .. "/src/analysis/todo.lua")(ctx)
+local outdated = dofile(scriptDir .. "/src/analysis/outdated.lua")(ctx)
+
+local NEW_OFF_SECONDS = 2 -- seconds a new flight is off by after the changes before the summary of `--routine` names it
 local printGossip = dofile(scriptDir .. "/src/analysis/gossip.lua")(ctx)
 local gossipDb = dofile(scriptDir .. "/src/analysis/gossipdb.lua")(ctx)
 
@@ -141,18 +146,22 @@ local function analyzeFlights(quiet)
 			end
 		end
 	end
+	Flight.findFineSpeeds(list)
 	return list
 end
 
 -- the lines to change in the sim file, written and analyzed again with `--apply` as a change can make room for another (the speed of a taxi map changes what its paths need)
 ---@param analyses FlightAnalysis[]
 ---@return FlightAnalysis[] analyses The analyses after the changes.
+---@return SuggestedChanges[] suggested What is still suggested after them.
+---@return number written How many changes were written.
 local function suggestChanges(analyses)
 	local suggested = suggestAll(analyses, opts.simFile, opts.joins, opts.prune, opts.pruneMap)
+	local total = 0
 	for pass = 1, opts.apply and 5 or 0 do
 		local written = 0
 		for _, changes in ipairs(suggested) do
-			local count, held, lines = applyChanges(changes.simFile, changes.lines, changes.data, opts.thin)
+			local count, held, lines = applyChanges(changes.simFile, changes.lines, changes.data)
 			written = written + count
 			printf("\n%d change%s written to %s\n", count, count == 1 and "" or "s", changes.simFile)
 			for _, line in ipairs(held) do
@@ -166,6 +175,7 @@ local function suggestChanges(analyses)
 				end
 			end
 		end
+		total = total + written
 		if written == 0 then
 			break
 		end
@@ -181,17 +191,43 @@ local function suggestChanges(analyses)
 		suggested = suggestAll(analyses, opts.simFile, false, opts.prune, opts.pruneMap)
 	end
 	if opts.apply then
-		local off, total = 0, 0
+		local off, count = 0, 0
 		for _, a in ipairs(analyses) do
 			local errorNow = not a.incomplete and a:errorNow() or nil
 			if errorNow then
-				total = total + 1
+				count = count + 1
 				off = off + (math.abs(errorNow) >= opts.worstSeconds and 1 or 0)
 			end
 		end
-		printf("\nwith the sim file as it is now %d of %d flights are off by %s sec or more\n", off, total, tostring(opts.worstSeconds))
+		printf("\nwith the sim file as it is now %d of %d flights are off by %s sec or more\n", off, count, tostring(opts.worstSeconds))
 	end
-	return analyses
+	return analyses, suggested, total
+end
+
+-- what is left: the flights that would tell, and what no flight can
+---@param analyses FlightAnalysis[]
+---@param suggested SuggestedChanges[]
+---@param gaps table<string, TodoItem[]> What the audit found for each game.
+local function printTodo(analyses, suggested, gaps)
+	for _, changes in ipairs(suggested) do
+		local flights = {} ---@type FlightAnalysis[]
+		for _, a in ipairs(analyses) do
+			if a.data.client == changes.data.client then
+				flights[#flights + 1] = a
+			end
+		end
+		local items = todo.list(flights, changes.lines, changes.notes)
+		for _, gap in ipairs(gaps[changes.data.client] or {}) do
+			items[#items + 1] = gap
+		end
+		for _, item in ipairs(outdated(flights)) do
+			items[#items + 1] = item
+		end
+		todo.print(items, changes.data)
+		if opts.apply and not opts.simFile then
+			todo.since(changes.data.client, items, flights)
+		end
+	end
 end
 
 -- the details of the flights that were asked for
@@ -220,8 +256,9 @@ if opts.audit then
 end
 printSummary(analyses, superseded, guarded, source, opts.worstSeconds)
 
+local suggested, written = {}, 0 ---@type SuggestedChanges[], number
 if opts.suggest and #analyses > 0 then
-	analyses = suggestChanges(analyses)
+	analyses, suggested, written = suggestChanges(analyses)
 end
 
 local shown = printDetails(analyses)
@@ -277,6 +314,29 @@ if opts.apply and not opts.simFile and #resolved > 0 then
 		print("  not written: the flights of the gossip option " .. key .. " do not agree on where it goes")
 	end
 	printf("\n%d gossip option%s written to %s\n", gossipDb.write(entries), #entries == 1 and "" or "s", gossipDb.file)
+end
+
+if opts.routine then
+	-- what is done by hand after flying, in the order it is done
+	print("\nAgainst the baseline")
+	local ok, fresh = checkBaseline(analyses, opts)
+	if ok then
+		opts.updateBaseline = true
+		checkBaseline(analyses, opts)
+	end
+	local gaps = audit(analyses, opts, scriptPath, true)
+
+	print("\nSummary")
+	printf("  %d flight%s not in the baseline before, %d change%s written\n", #fresh, #fresh == 1 and "" or "s", written, written == 1 and "" or "s")
+	for _, flight in ipairs(fresh) do
+		if math.abs(flight.error) >= NEW_OFF_SECONDS then
+			printf("    flight %d is off by %+.1f sec: %s\n", flight.analysis.index, flight.error, flight.analysis:routeName())
+		end
+	end
+	print(ok and "  no flight is further off than it was, and the baseline is what the simulation does now" or "  THE BASELINE IS NOT UPDATED: something is further off than it was, see the lines with worse above")
+	printTodo(analyses, suggested, gaps)
+elseif not opts.prune then
+	printTodo(analyses, suggested, {})
 end
 
 if shown == 0 then

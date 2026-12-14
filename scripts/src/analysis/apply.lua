@@ -11,7 +11,7 @@
 ---@field text string The suggestion as it was shown.
 
 ---Writes the suggestions into a sim file, and returns how many were written and the ones that were not.
----@alias ApplyChanges fun(simFile: string, suggestions: string[], data: TaxiData, includeThin?: boolean): number, string[], string[]
+---@alias ApplyChanges fun(simFile: string, suggestions: string[], data: TaxiData): number, string[], string[]
 
 ---@param ctx AnalysisContext
 ---@return ApplyChanges
@@ -56,10 +56,9 @@ return function(ctx)
 	end
 
 	---@param suggestions string[]
-	---@param includeThin boolean
 	---@return AppliedChange[] changes
 	---@return string[] held The suggestions that are not written.
-	local function parse(suggestions, includeThin)
+	local function parse(suggestions)
 		local changes, held = {}, {} ---@type AppliedChange[], string[]
 		for i, line in ipairs(suggestions) do
 			local text = trim(line)
@@ -76,7 +75,7 @@ return function(ctx)
 				if startsSuggestion(after) then
 					after = ""
 				end
-				local unsure = heldBack.waits(text, after, includeThin)
+				local unsure = heldBack.waits(text, after)
 				local entry, comment = splitComment(rest)
 				local key = tonumber(entry:match("^%[(%d+)%]"))
 				if unsure or not key then
@@ -293,12 +292,11 @@ return function(ctx)
 	---@param simFile string
 	---@param suggestions string[] The suggestions as they were shown.
 	---@param data TaxiData The taxi data of the game the sim file is for.
-	---@param includeThin? boolean Also write the suggestions that go by one flight.
 	---@return number applied How many changes were written.
 	---@return string[] held The suggestions that were not written, as they need more flights or a look.
 	---@return string[] written The suggestions that were written.
-	return function(simFile, suggestions, data, includeThin)
-		local changes, held = parse(suggestions, includeThin or false)
+	return function(simFile, suggestions, data)
+		local changes, held = parse(suggestions)
 		local written = {} ---@type string[]
 		if #changes == 0 then
 			return 0, held, written

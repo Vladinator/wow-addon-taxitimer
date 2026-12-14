@@ -7,6 +7,7 @@
 ---@field simFile string
 ---@field data TaxiData
 ---@field lines string[] The lines that say what to add, change or remove, as they were shown.
+---@field notes string[] What was said about the paths that are not suggested.
 
 local DISTANCE_SCALE_MIN_FLIGHTS = 3 -- flights on a taxi map without positions (an instance) before its distance is scaled
 local DISTANCE_SCALE_MIN_SHARE = 0.02 -- how much longer or shorter than the simulation the flights take, as a share, before it is scaled
@@ -24,6 +25,7 @@ return function(ctx)
 	local ramps = dofile(folder .. "ramps.lua")(ctx, common)
 	local spacing = dofile(folder .. "spacing.lua")(ctx, common)
 	local suggestNodeSpeeds = dofile(folder .. "nodes.lua")(ctx, common) ---@type fun(m: SuggestMap)
+	local suggestShares = dofile(folder .. "shares.lua")(ctx, common) ---@type fun(m: SuggestMap)
 	local paths = dofile(folder .. "paths.lua")(ctx, common)
 	local joins = dofile(folder .. "joins.lua")(ctx, common)
 	local prune = dofile(folder .. "prune.lua")(ctx, common)
@@ -133,6 +135,7 @@ return function(ctx)
 		ramps.suggest(m, takeoffs, landings)
 		spacing.suggest(m)
 		suggestNodeSpeeds(m)
+		suggestShares(m)
 		paths.suggest(m, pathState)
 	end
 
@@ -184,6 +187,7 @@ return function(ctx)
 	---@param simFile string The sim file, for what to say.
 	---@param listJoins boolean If every taxi node that was flown past is listed with how it was flown.
 	---@return string[] suggestions The lines that say what to add, change or remove, as they were shown.
+	---@return string[] notes What was said about the paths that are not suggested.
 	local function suggestClient(analyses, simFile, listJoins)
 		local suggestions = {} ---@type string[]
 		printf("\nSuggested changes to %s\n", simFile)
@@ -196,6 +200,9 @@ return function(ctx)
 		local odd = {} ---@type string[]
 		local tried = {} ---@type SuggestMap[]
 		local pathState = paths.new()
+		pathState.flownAtEnds = function(from, to)
+			return joins.flownAtEnds(lib, analyses, from, to)
+		end
 		---@type SuggestSim
 		local sim = {
 			speeds = lib.Sim.AREA_SPEEDS,
@@ -229,7 +236,7 @@ return function(ctx)
 		end
 
 		-- where the flights went past a taxi node another way than the simulation flies it, with what is suggested for the taxi maps in place: a speed that is right shows the corners it made up for
-		local joinLines = joins.suggest(lib, analyses, listJoins)
+		local joinLines, candidates = joins.suggest(lib, analyses, listJoins)
 		for i = #tried, 1, -1 do
 			local m = tried[i]
 			for k = #m.restores, 1, -1 do
@@ -254,10 +261,11 @@ return function(ctx)
 			end
 		end
 
-		if paths.print(pathState, suggestions) then
+		local printed, notes = paths.print(pathState, suggestions)
+		if printed then
 			changes = changes + 1
 		end
-		settle(lib, analyses, suggestions)
+		settle(lib, analyses, suggestions, candidates)
 		if changes == 0 then
 			print("\n  the sim file already matches what was flown")
 		end
@@ -265,7 +273,7 @@ return function(ctx)
 		if #odd > 0 then
 			printf("\n  odd data: %s. Run with --prune (or --prune=MAP for one taxi map) to see which entries for single paths it goes by and which of them are not needed\n", concat(odd, "; "))
 		end
-		return suggestions
+		return suggestions, notes
 	end
 
 	-- Prints the suggested changes for each of the games the flights are from.
@@ -287,8 +295,13 @@ return function(ctx)
 		end
 		for _, client in ipairs(order) do
 			local file = simFile or (ctx.root .. "/libs/TaxiTimerLib/sim_" .. client .. ".lua")
-			local lines = prunePaths and pruneClient(clients[client], file, pruneMap) or suggestClient(clients[client], file, listJoins or false)
-			suggested[#suggested + 1] = { simFile = file, data = clients[client][1].data, lines = lines }
+			local lines, notes ---@type string[], string[]?
+			if prunePaths then
+				lines = pruneClient(clients[client], file, pruneMap)
+			else
+				lines, notes = suggestClient(clients[client], file, listJoins or false)
+			end
+			suggested[#suggested + 1] = { simFile = file, data = clients[client][1].data, lines = lines, notes = notes or {} }
 		end
 		return suggested
 	end

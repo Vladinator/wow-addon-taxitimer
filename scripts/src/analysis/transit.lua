@@ -19,9 +19,9 @@ return function(analyses)
 	local passed = {} ---@type table<number, number>
 	local ended = {} ---@type table<number, boolean>
 	for _, a in ipairs(analyses) do
-		local route = a.record.route
+		local route = a:flownNodes()
 		-- a flight that was asked to land early ended at a taxi node that is not the last of its route
-		if type(route) == "table" and #route >= 2 and not a.record.early then
+		if #route >= 2 and not a.record.early then
 			ended[route[1]] = true
 			ended[route[#route]] = true
 			for k = 2, #route - 1 do
@@ -34,6 +34,13 @@ return function(analyses)
 		return transit
 	end
 	local data = analyses[1].data
+	-- the game files say so for the tunnels between two layers of a map, whatever they are named and however often they were flown
+	for id in pairs(data.nodes) do
+		if data.lib.IsTransitNode(id) then
+			transit[id] = passed[id] or 0
+		end
+	end
+	-- and the flights for the ones the game files do not say it for
 	for from, destinations in pairs(data.paths) do
 		for to in pairs(destinations) do
 			local a, b = data.nodes[from], data.nodes[to]
@@ -41,17 +48,11 @@ return function(analyses)
 			if a and b and a.map ~= b.map and baseName(a.name) == baseName(b.name) then
 				for _, node in ipairs({ from, to }) do
 					local count = passed[node]
-					if count and count >= MIN_PASSES and not ended[node] then
+					if not transit[node] and count and count >= MIN_PASSES and not ended[node] then
 						transit[node] = count
 					end
 				end
 			end
-		end
-	end
-	-- the game files say so for the tunnels between two layers of a map, whatever they are named and however often they were flown
-	for id in pairs(data.nodes) do
-		if data.lib.IsTransitNode(id) then
-			transit[id] = transit[id] or passed[id] or 0
 		end
 	end
 	return transit

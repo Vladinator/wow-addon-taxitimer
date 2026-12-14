@@ -11,6 +11,7 @@
 ---@field joins boolean
 ---@field client? TaxiTimerLib-1.0_GameFlavor The game to use instead of the one the flights were recorded on.
 ---@field only? TaxiTimerLib-1.0_GameFlavor Only the flights recorded on this game are looked at.
+---@field routine boolean All of what is done after flying, one after the other: write the changes, check and keep the baseline, audit, and say what is left.
 ---@field audit boolean Make the entries of the sim files again from the flights and list what differs, in place of the analysis.
 ---@field simFile? string
 ---@field coverage boolean
@@ -22,7 +23,6 @@
 ---@field keepSuperseded boolean
 ---@field archivePath? string The file every flight is kept in.
 ---@field apply boolean
----@field thin boolean Also write the suggestions that go by one flight.
 ---@field check boolean Check the simulation against the baseline, in place of the analysis.
 ---@field updateBaseline boolean Make what the simulation does now the baseline.
 ---@field tolerance number The seconds a flight can get worse by compared to the baseline.
@@ -42,7 +42,7 @@ return function(ctx)
 	---@param scriptPath string
 	---@return never
 	local function usage(scriptPath)
-		warn("usage: lua %s [SavedVariables/TaxiTimer.lua] [--wow=FOLDER] [--flight=N] [--all] [--speeds] [--joins] [--coverage] [--checkpoints] [--early] [--paths=TEXT] [--route=ID,ID,...] [--compare=N,M] [--apply] [--thin] [--check] [--update-baseline] [--tolerance=1] [--prune[=MAP]] [--archive=FILE] [--no-archive] [--keep-old] [--worst=5] [--sim=FILE] [--no-suggest] [--client=mainline|forever|classic|vanilla] [--near=25] [--far=60]", scriptPath)
+		warn("usage: lua %s [SavedVariables/TaxiTimer.lua] [--wow=FOLDER] [--flight=N] [--all] [--speeds] [--joins] [--coverage] [--checkpoints] [--early] [--paths=TEXT] [--route=ID,ID,...] [--compare=N,M] [--apply] [--routine] [--check] [--update-baseline] [--tolerance=1] [--prune[=MAP]] [--archive=FILE] [--no-archive] [--keep-old] [--worst=5] [--sim=FILE] [--no-suggest] [--client=mainline|forever|classic|vanilla] [--near=25] [--far=60]", scriptPath)
 		os.exit(1)
 	end
 
@@ -63,9 +63,9 @@ return function(ctx)
 			keepSuperseded = false,
 			archivePath = ctx.dataDir .. "/recordings.lua",
 			apply = false,
-			thin = false,
 			check = false,
 			audit = false,
+			routine = false,
 			updateBaseline = false,
 			tolerance = 1,
 			baselinePath = ctx.dataDir .. "/baseline.lua",
@@ -90,8 +90,6 @@ return function(ctx)
 				opts.archivePath = option:match("=(.+)$")
 			elseif option == "--apply" then
 				opts.apply = true
-			elseif option == "--thin" then
-				opts.thin = true
 			elseif option == "--check" then
 				opts.check = true
 			elseif option == "--update-baseline" then
@@ -130,6 +128,9 @@ return function(ctx)
 				opts.wowDir = option:match("^--wow=(.+)$")
 			elseif option:match("^--sim=.+$") then
 				opts.simFile = option:match("^--sim=(.+)$")
+			elseif option == "--routine" then
+				opts.routine = true
+				opts.apply = true
 			elseif option == "--audit" then
 				opts.audit = true
 			elseif option:match("^--only=%w+$") then

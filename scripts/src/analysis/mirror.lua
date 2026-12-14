@@ -148,7 +148,7 @@ return function(ctx, loadData, applyChanges)
 					end
 				end
 				if #lines > 0 then
-					local applied = applyChanges(otherFile, lines, otherData, true)
+					local applied = applyChanges(otherFile, lines, otherData)
 					count = count + applied
 					print(format("  %d of them are also written to %s, as the paths are the same in %s", applied, otherFile, other))
 				end

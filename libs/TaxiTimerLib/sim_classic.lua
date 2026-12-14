@@ -31,11 +31,69 @@ sim.RETRACE_EXCEPTIONS = {
 -- `[node] = { [from] = { [to] = { last, first } } }` when flying from the taxi node `from` past `node` to the taxi node `to`:
 -- `last` is the last point that is flown of the path arriving at `node`, and `first` the first point that is flown of the path leaving it.
 sim.NODE_JOINS = {
+	[6] = { -- Ironforge, Dun Morogh
+		[7] = { [606] = { 17, 16 } }, -- Menethil Harbor, Wetlands > Sandy Beach, Vashj'ir
+	},
+	[7] = { -- Menethil Harbor, Wetlands
+		[551] = { [6] = { 20, 1 } }, -- Whelgar's Retreat, Wetlands > Ironforge, Dun Morogh
+	},
+	[25] = { -- The Crossroads, Northern Barrens
+		[22] = { [354] = { 14, 1 } }, -- Thunder Bluff, Mulgore > The Mor'Shan Ramparts, Ashenvale
+	},
+	[26] = { -- Lor'danel, Darkshore
+		[27] = { [49] = { 14, 1 } }, -- Rut'theran Village, Teldrassil > Moonglade
+	},
 	[61] = { -- Splintertree Post, Ashenvale
+		[166] = { [354] = { 22, 5 } }, -- Emerald Sanctuary, Felwood > The Mor'Shan Ramparts, Ashenvale
 		[354] = { [166] = { 17, 5 } }, -- The Mor'Shan Ramparts, Ashenvale > Emerald Sanctuary, Felwood
 	},
+	[72] = { -- Cenarion Hold, Silithus
+		[386] = { [653] = { 22, 2 } }, -- Mossy Pile, Un'Goro Crater > Oasis of Vir'sar, Uldum
+	},
+	[73] = { -- Cenarion Hold, Silithus
+		[41] = { [653] = { 20, 2 } }, -- Feathermoon, Feralas > Oasis of Vir'sar, Uldum
+		[386] = { [41] = { 21, 2 } }, -- Mossy Pile, Un'Goro Crater > Feathermoon, Feralas
+		[653] = { [41] = { 19, 2 }, [386] = { 19, 2 } }, -- Oasis of Vir'sar, Uldum > Feathermoon, Feralas; Mossy Pile, Un'Goro Crater
+	},
+	[166] = { -- Emerald Sanctuary, Felwood
+		[61] = { [594] = { 30, 1 } }, -- Splintertree Post, Ashenvale > Whisperwind Grove, Felwood
+		[594] = { [61] = { 33, 1 } }, -- Whisperwind Grove, Felwood > Splintertree Post, Ashenvale
+	},
+	[244] = { -- Wintergarde Keep, Dragonblight
+		[336] = { [247] = { 23, 4 } }, -- Windrunner's Overlook, Crystalsong Forest > Stars' Rest, Dragonblight
+	},
+	[303] = { -- Valiance Landing Camp, Wintergrasp
+		[247] = { [325] = { 27, 1 } }, -- Stars' Rest, Dragonblight > Death's Rise, Icecrown
+		[325] = { [247] = { 37, 1 }, [251] = { 37, 1 } }, -- Death's Rise, Icecrown > Stars' Rest, Dragonblight; Fordragon Hold, Dragonblight
+	},
+	[304] = { -- The Argent Stand, Zul'Drak
+		[307] = { [305] = { 15, 2 } }, -- Zim'Torga, Zul'Drak > Ebon Watch, Zul'Drak
+	},
+	[354] = { -- The Mor'Shan Ramparts, Ashenvale
+		[25] = { [61] = { 16, 1 } }, -- The Crossroads, Northern Barrens > Splintertree Post, Ashenvale
+		[61] = { [25] = { 19, 1 }, [458] = { 19, 1 } }, -- Splintertree Post, Ashenvale > The Crossroads, Northern Barrens; Nozzlepot's Outpost, Northern Barrens
+	},
+	[386] = { -- Mossy Pile, Un'Goro Crater
+		[73] = { [79] = { 22, 1 } }, -- Cenarion Hold, Silithus > Marshal's Stand, Un'Goro Crater
+		[79] = { [72] = { 15, 1 }, [73] = { 15, 1 } }, -- Marshal's Stand, Un'Goro Crater > Cenarion Hold, Silithus; Cenarion Hold, Silithus
+	},
+	[391] = { -- Desolation Hold, Southern Barrens
+		[77] = { [42] = { 11, 6 } }, -- Vendetta Point, Southern Barrens > Camp Mojache, Feralas
+	},
+	[594] = { -- Whisperwind Grove, Felwood
+		[166] = { [597] = { 30, 1 } }, -- Emerald Sanctuary, Felwood > Irontree Clearing, Felwood
+		[597] = { [166] = { 14, 2 } }, -- Irontree Clearing, Felwood > Emerald Sanctuary, Felwood
+	},
 	[597] = { -- Irontree Clearing, Felwood
+		[69] = { [594] = { 21, 7 } }, -- Moonglade > Whisperwind Grove, Felwood
 		[594] = { [69] = { 9, 6 } }, -- Whisperwind Grove, Felwood > Moonglade
+	},
+	[966] = { -- Paw'Don Village, Jade Forest
+		[972] = { [1057] = { 16, 2 } }, -- Pearlfin Village, Jade Forest > Shrine of Seven Stars, Vale of Eternal Blossoms
+		[986] = { [972] = { 9, 2 } }, -- Zhu's Watch, Krasarang Wilds > Pearlfin Village, Jade Forest
+	},
+	[984] = { -- Pang's Stead, Valley of the Four Winds
+		[986] = { [1052] = { 13, 1 } }, -- Zhu's Watch, Krasarang Wilds > Grassy Cline, Valley of the Four Winds
 	},
 }
 
@@ -62,8 +120,10 @@ sim.SPEED_MODIFIERS = {
 sim.NODE_SPEEDS = {
 }
 
--- Taxi maps where a speed that was set by a path carries on into the next path (the flight does not go back to the speed of the taxi map as a path begins, a slow part of a path goes on past the taxi node).
-sim.AREA_CARRY = {
+-- Paths that change how fast the rest of the flight is flown: a flight that flies on from one flies everything after it at this share of the speeds it would have.
+-- A flight that ends on the path is not changed.
+---@type table<number, number>
+sim.PATH_SHARES = {
 }
 
 -- Taxi maps where the stopwatch keeps the estimate and is not adjusted while we fly.

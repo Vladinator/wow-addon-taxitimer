@@ -36,7 +36,7 @@ return function(loadData)
 	---@return boolean
 	local function hasRoute(data, route)
 		for i, id in ipairs(route) do
-			if not data.nodes[id] or (i > 1 and not (data.paths[route[i - 1]] and data.paths[route[i - 1]][id])) then
+			if not data.nodes[id] or (i > 1 and not data.lib.IsFlightPathValid(route[i - 1], id)) then
 				return false
 			end
 		end

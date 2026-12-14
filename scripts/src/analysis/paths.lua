@@ -12,7 +12,7 @@ return function()
 		local flown = {} ---@type table<number, number>
 		for _, a in ipairs(analyses) do
 			if a.data.client == client and not a.incomplete then
-				local route = a.record.route or {}
+				local route = a:flownNodes()
 				for k = 2, #route do
 					local id = a.data.paths[route[k - 1]] and a.data.paths[route[k - 1]][route[k]]
 					if id then

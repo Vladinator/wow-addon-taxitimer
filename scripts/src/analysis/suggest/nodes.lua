@@ -1,13 +1,15 @@
 -- The taxi nodes whose mount flies at another speed than the others of the taxi map, as `NODE_SPEEDS`. The whole flight is flown on the mount of the node it starts at.
 -- Paths that are flown slower look the same from their flights, so it takes a flight that went on past another taxi node at the speed to tell it is the node.
 
+local NODE_MIN_SECONDS = 5 -- seconds the paths of the flights from a taxi node must get closer by in all for it to have a speed
+
 ---@param ctx AnalysisContext
 ---@param common table
 ---@return fun(m: SuggestMap)
 return function(ctx, common)
 	local util = ctx.util
 	local format = string.format
-	local override, secondsOff, PATH_MIN_SECONDS = common.override, common.secondsOff, common.PATH_MIN_SECONDS
+	local override, secondsOff = common.override, common.secondsOff
 
 	-- the flights by the taxi node they start at
 	---@param flights SuggestFlight[]
@@ -120,7 +122,7 @@ return function(ctx, common)
 				local restore = override(lib.Sim, "NODE_SPEEDS", node, wanted)
 				local after = secondsOff(lib, map, nodeFlights)
 				restore()
-				if before - after >= PATH_MIN_SECONDS then
+				if before - after >= NODE_MIN_SECONDS then
 					local name = nodeFlights[1].analysis.data.nodeName(node)
 					local count = #nodeFlights
 					if wanted then

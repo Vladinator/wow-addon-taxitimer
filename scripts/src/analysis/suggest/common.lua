@@ -9,7 +9,7 @@
 ---@field seconds number How long the flight took, without the time spent loading.
 
 ---The tables of the simulation that are changed for a moment.
----@alias SuggestTable "AREA_SPEEDS"|"AREA_DISTANCE_SCALE"|"AREA_RAMPS"|"AREA_SPACING"|"NODE_SPEEDS"|"NODE_JOINS"|"NODE_STOPS"|"NODE_STOP_OFFSETS"|"RETRACE_EXCEPTIONS"|"PATH_SPEEDS"|"PATH_RAMPS"
+---@alias SuggestTable "AREA_SPEEDS"|"AREA_DISTANCE_SCALE"|"AREA_RAMPS"|"AREA_SPACING"|"NODE_SPEEDS"|"PATH_SHARES"|"NODE_JOINS"|"NODE_STOPS"|"NODE_STOP_OFFSETS"|"RETRACE_EXCEPTIONS"|"PATH_SPEEDS"|"PATH_RAMPS"
 
 ---The tables of the simulation as they were when the suggestions began, the changes that are tried are in the entries of these.
 ---@class SuggestSim
@@ -32,6 +32,7 @@
 ---@field tried SuggestFlight[] The flights the speeds are tried on, filled in when they are observed.
 ---@field out string[]
 ---@field restores (fun())[]
+---@field onPath? table<number, SuggestFlight[]> The flights that fly each path, filled in when it is asked for.
 ---@field odd number How many of the flights are `ODD_SECONDS` or more off with the tables the simulation has (filled in when the suggestions for the taxi map are done).
 ---@field average number How far off the estimates of the flights are, as the seconds on average.
 ---@field worst number And at worst.
@@ -45,16 +46,16 @@ return function(ctx)
 
 	local common = {}
 
-	common.PATH_MIN_SECONDS = 5 -- seconds a path must differ from the speeds of its taxi map before it is suggested to have its own speeds
 	common.ODD_SECONDS = 10 -- seconds a flight can be off by before the data of its taxi map looks odd
-	common.THIN = held.ONE_FLIGHT -- what a suggestion says when one flight is all there is to go by, it is not written unless asked for
+	common.THIN = "one flight" -- what a suggestion says when one flight is all there is to go by, which is enough
+	common.SMALL = held.SMALL
 	common.NO_ONWARD = held.NO_ONWARD
 
 	-- if a suggestion is one that is written
 	---@param line string?
 	---@return boolean
 	function common.isWritten(line)
-		return line ~= nil and not held.waits(line, "", false)
+		return line ~= nil and not held.waits(line, "")
 	end
 
 	-- how a suggestion says it goes by one flight, to put at the end of what is in brackets after it
@@ -79,7 +80,21 @@ return function(ctx)
 		end
 	end
 
-	-- how far off the estimates of the flights are with the tables the simulation has now, as the seconds on average and at worst
+	-- The seconds a flight is off by with the tables the simulation has now: path by path where it was seen flying them, as a flight that is too long on one path and too short on another is not right.
+	---@param lib TaxiTimerLib-1.0
+	---@param area number
+	---@param flight SuggestFlight
+	---@return number? seconds `nil` if the simulation has nothing for the flight.
+	local function offBy(lib, area, flight)
+		local info = lib.GetFlightInfoFromGeometry(flight.geometry, area, flight.analysis.record.speedModifier)
+		if not info then
+			return nil
+		end
+		return flight.analysis:pathsOff() or abs(flight.seconds - info.duration)
+	end
+
+	-- How far off the estimates of the flights are with the tables the simulation has now, as the seconds on average and at worst.
+	-- By the whole flight: it is what the speeds of a taxi map are fitted with, over all of its flights and many times.
 	---@param lib TaxiTimerLib-1.0
 	---@param area number The taxi map.
 	---@param flights SuggestFlight[]
@@ -110,8 +125,7 @@ return function(ctx)
 	function common.flightErrors(lib, area, flights)
 		local errors = {} ---@type number[]
 		for i, flight in ipairs(flights) do
-			local result = lib.GetFlightInfoFromGeometry(flight.geometry, area, flight.analysis.record.speedModifier)
-			errors[i] = result and abs(flight.seconds - result.duration) or 0
+			errors[i] = offBy(lib, area, flight) or 0
 		end
 		return errors
 	end
@@ -146,8 +160,7 @@ return function(ctx)
 	function common.secondsOff(lib, area, flights)
 		local sum = 0
 		for _, flight in ipairs(flights) do
-			local result = lib.GetFlightInfoFromGeometry(flight.geometry, area, flight.analysis.record.speedModifier)
-			sum = sum + (result and abs(flight.seconds - result.duration) or 0)
+			sum = sum + (offBy(lib, area, flight) or 0)
 		end
 		return sum
 	end

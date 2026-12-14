@@ -1785,13 +1785,14 @@ local Recorder do
 	---@param x number
 	---@param y number
 	---@param mapID? number
+	---@param shared? table<number, boolean> The maps that share their positions with `mapID`.
 	---@return number? index, number distanceSq
-	local function GetNearestPoint(points, first, last, x, y, mapID)
+	local function GetNearestPoint(points, first, last, x, y, mapID, shared)
 		local nearest ---@type number?
 		local nearestDistance = math.huge
 		for i = first, last do
 			local point = points[i]
-			if not mapID or point.map == mapID then
+			if not mapID or point.map == mapID or (shared and shared[point.map]) then
 				local dx = point.x - x
 				local dy = point.y - y
 				local distance = dx * dx + dy * dy
@@ -1818,19 +1819,20 @@ local Recorder do
 		if mapID and not flight.info.maps[mapID] then
 			mapID = nil
 		end
+		local shared = mapID and flight.info.shared[mapID] or nil
 		if record.swapAxis == nil then
 			-- the first time we make sure our position and the points agree on what is x and what is y
-			local _, distance = GetNearestPoint(points, 1, numPoints, x, y, mapID)
-			local _, swapDistance = GetNearestPoint(points, 1, numPoints, y, x, mapID)
+			local _, distance = GetNearestPoint(points, 1, numPoints, x, y, mapID, shared)
+			local _, swapDistance = GetNearestPoint(points, 1, numPoints, y, x, mapID, shared)
 			record.swapAxis = swapDistance < distance
 		end
 		if record.swapAxis then
 			x, y = y, x
 		end
 		local first = flight.pointIndex or 1
-		local index, distance = GetNearestPoint(points, first, min(numPoints, first + RECORD_SEARCH_AHEAD), x, y, mapID)
+		local index, distance = GetNearestPoint(points, first, min(numPoints, first + RECORD_SEARCH_AHEAD), x, y, mapID, shared)
 		if not index or distance > RECORD_LOST_DISTANCE * RECORD_LOST_DISTANCE then
-			index = GetNearestPoint(points, first, numPoints, x, y, mapID) or index
+			index = GetNearestPoint(points, first, numPoints, x, y, mapID, shared) or index
 		end
 		if index then
 			flight.pointIndex = index
@@ -2324,8 +2326,9 @@ local GPS do
 	---@return boolean? flat
 	function Flight:Step(x, y, mapID)
 		local lastMapID = self.lastMapID
-		-- going from one map of the points to another the positions do not compare, but a map the points are not on shares its positions with the map they are on
-		if mapID and lastMapID and mapID ~= lastMapID and self.info.maps[mapID] and self.info.maps[lastMapID] then
+		-- going from one map of the points to another the positions do not compare, but a map the points are not on shares its positions with the map they are on, and so do two maps the flight flies between
+		local info = self.info
+		if mapID and lastMapID and mapID ~= lastMapID and info.maps[mapID] and info.maps[lastMapID] and not (info.shared[mapID] and info.shared[mapID][lastMapID]) then
 			self.lastX = nil
 		end
 		local lastX, lastY = self.lastX, self.lastY

@@ -27,11 +27,13 @@ return function(ctx)
 	local format = string.format
 	local findTransit = dofile(ctx.dir .. "/src/analysis/transit.lua")
 
-	-- taxi nodes that are not for players: hidden hubs, teleport networks, quest paths and test nodes
-	---@param name string
+	-- taxi nodes that are not for players: the ones no flight starts or ends at, and going by the name hidden hubs, teleport networks, quest paths and test nodes
+	---@param data TaxiData
+	---@param id number
 	---@return boolean
-	local function isHidden(name)
-		return name:find("^%[?[Hh][Ii][Dd][Dd][Ee][Nn]") ~= nil or name:find("Teleport") ~= nil or name:find("^Quest") ~= nil or name:find("^TEMP") ~= nil or name:find("^[Tt][Ee][Ss][Tt]") ~= nil
+	local function isHidden(data, id)
+		local name = data.nodeName(id)
+		return not data.canLand(id) or name:find("^%[?[Hh][Ii][Dd][Dd][Ee][Nn]") ~= nil or name:find("Teleport") ~= nil or name:find("^Quest") ~= nil or name:find("^TEMP") ~= nil or name:find("^[Tt][Ee][Ss][Tt]") ~= nil
 	end
 
 	-- what the flights of each game flew
@@ -55,16 +57,17 @@ return function(ctx)
 					seen.flights[first.map] = (seen.flights[first.map] or 0) + 1
 				end
 				seen.started[route[1]] = true
-				for k = 2, #route do
-					local path = a.data.paths[route[k - 1]] and a.data.paths[route[k - 1]][route[k]]
+				local flown = a:flownNodes()
+				for k = 2, #flown do
+					local path = a.data.paths[flown[k - 1]] and a.data.paths[flown[k - 1]][flown[k]]
 					if path then
 						seen.paths[path] = true
-						if #route == 2 then
+						if #flown == 2 then
 							seen.single[path] = true
 						end
 					end
-					if k < #route then
-						seen.passed[route[k]] = true
+					if k < #flown then
+						seen.passed[flown[k]] = true
 					end
 				end
 			end
@@ -91,7 +94,7 @@ return function(ctx)
 					map.flown = map.flown + (seen.paths[path] and 1 or 0)
 					-- what a flight of only that path would tell: a path never flown, or only flown as part of a longer flight
 					local target = data.nodes[to]
-					if not seen.single[path] and target and not isHidden(node.name) and not isHidden(target.name) and not seen.transit[id] and not seen.transit[to] then
+					if not seen.single[path] and target and not isHidden(data, id) and not isHidden(data, to) and not seen.transit[id] and not seen.transit[to] then
 						local dx, dy, dz = target.x - node.x, target.y - node.y, target.z - node.z
 						local yards = math.sqrt(dx * dx + dy * dy + dz * dz)
 						if yards >= MIN_FLIGHT_YARDS then

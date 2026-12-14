@@ -3,9 +3,8 @@
 -- Each entry is taken out for a moment to see how much worse the flights on its path get without it, and the ones that cost next to nothing are suggested to be removed, one at a time as taking one out can change what another costs.
 -- It also says how well the taxi map does without any of the entries (only the speed and the ramps and spacing of the taxi map), which is what a path nobody has flown is estimated with.
 
-local PRUNE_MAX_SECONDS = 1 -- seconds the flights on a path may be off by in all more without its entry for it to be removed
-local PRUNE_MAX_FLIGHT = 1 -- and the most any one of them may be off more
-local THIN_FLIGHTS = 1 -- entries that this many flights or fewer are all there is to go by are listed, as one flight can be anything
+local PRUNE_MAX_SECONDS = 0.4 -- seconds the paths of the flights on a path may be off by in all more without its entry for it to be removed: less than what an entry is suggested for, or it would come back
+local PRUNE_MAX_FLIGHT = 0.4 -- and the most any one of them may be off more
 
 ---One entry of the sim file that was looked at.
 ---@class SuggestPruneEntry
@@ -92,7 +91,7 @@ return function(ctx, common)
 		return { average = sum / count, median = sorted[floor((count + 1) / 2)], p90 = sorted[min(count, math.ceil(count * 0.9))], over = over }
 	end
 
-	-- how many seconds more the flights are off by with an entry taken out, in all and for the one that is off the most
+	-- how many seconds more the paths of the flights are off by with an entry taken out, in all and for the one that is off the most
 	---@param lib TaxiTimerLib-1.0
 	---@param map number
 	---@param flights SuggestFlight[]
@@ -225,26 +224,9 @@ return function(ctx, common)
 				suggestions[#suggestions + 1] = line
 			end
 		else
-			printf("\n  every entry that flights fly is needed: %d kept, none can go without a flight being more than %d sec worse or the flights on its path more than %d sec worse in all\n", #state.kept, PRUNE_MAX_FLIGHT, PRUNE_MAX_SECONDS)
+			printf("\n  every entry that flights fly is needed: %d kept, none can go without a flight being more than %.1f sec worse or the flights on its path more than %.1f sec worse in all\n", #state.kept, PRUNE_MAX_FLIGHT, PRUNE_MAX_SECONDS)
 		end
 
-		-- entries that one flight alone is behind are the ones to look at when there are more flights
-		local thin = {} ---@type SuggestPruneEntry[]
-		for _, entry in ipairs(state.kept) do
-			if entry.flights <= THIN_FLIGHTS then
-				thin[#thin + 1] = entry
-			end
-		end
-		table.sort(thin, function(a, b)
-			return a.cost > b.cost
-		end)
-		if #thin > 0 then
-			printf("\n  %d of the %d entries that are kept go by %s flight, the ones that matter most first\n", #thin, #state.kept, THIN_FLIGHTS == 1 and "one" or tostring(THIN_FLIGHTS))
-			for i = 1, min(10, #thin) do
-				local entry = thin[i]
-				printf("    %s [%d] %s: %+.1f sec in all without it\n", entry.table, entry.path, entry.name, entry.cost)
-			end
-		end
 		if #unsupported > 0 then
 			local names = {} ---@type string[]
 			for i = 1, min(8, #unsupported) do

@@ -33,20 +33,49 @@ sim.RETRACE_EXCEPTIONS = {
 -- `last` is the last point that is flown of the path arriving at `node`, and `first` the first point that is flown of the path leaving it.
 sim.NODE_JOINS = {
 	[2] = { -- Stormwind, Elwynn
+		[6] = { [4] = { 66, 6 } }, -- Ironforge, Dun Morogh > Sentinel Hill, Westfall
 		[12] = { [6] = { 15, 6 } }, -- Darkshire, Duskwood > Ironforge, Dun Morogh
 	},
+	[5] = { -- Lakeshire, Redridge
+		[12] = { [71] = { 16, 1 }, [3276] = { 16, 2 } }, -- Darkshire, Duskwood > Morgan's Vigil, Burning Steppes; Farholde Keep, Riverglades
+	},
 	[6] = { -- Ironforge, Dun Morogh
-		[2] = { [7] = { 45, 17 } }, -- Stormwind, Elwynn > Menethil Harbor, Wetlands
-		[8] = { [2] = { 23, 17 } }, -- Thelsamar, Loch Modan > Stormwind, Elwynn
+		[2] = { [7] = { 45, 17 }, [8] = { 46, 16 } }, -- Stormwind, Elwynn > Menethil Harbor, Wetlands; Thelsamar, Loch Modan
+		[7] = { [2] = { 19, 17 } }, -- Menethil Harbor, Wetlands > Stormwind, Elwynn
 		[74] = { [2] = { 13, 17 } }, -- Thorium Point, Searing Gorge > Stormwind, Elwynn
 	},
+	[7] = { -- Menethil Harbor, Wetlands
+		[14] = { [6] = { 14, 5 } }, -- Southshore, Hillsbrad > Ironforge, Dun Morogh
+	},
 	[8] = { -- Thelsamar, Loch Modan
-		[3276] = { [7] = { 39, 3 } }, -- Farholde Keep, Riverglades > Menethil Harbor, Wetlands
+		[6] = { [3276] = { 34, 2 } }, -- Ironforge, Dun Morogh > Farholde Keep, Riverglades
+		[3276] = { [6] = { 40, 1 }, [7] = { 39, 4 } }, -- Farholde Keep, Riverglades > Ironforge, Dun Morogh; Menethil Harbor, Wetlands
+	},
+	[12] = { -- Darkshire, Duskwood
+		[19] = { [45] = { 24, 7 } }, -- Booty Bay, Stranglethorn > Nethergarde Keep, Blasted Lands
+	},
+	[26] = { -- Auberdine, Darkshore
+		[28] = { [27] = { 37, 2 } }, -- Astranaar, Ashenvale > Rut'theran Village, Teldrassil
+		[41] = { [27] = { 80, 1 } }, -- Feathermoon, Feralas > Rut'theran Village, Teldrassil
+	},
+	[28] = { -- Astranaar, Ashenvale
+		[64] = { [26] = { 34, 1 } }, -- Talrendis Point, Azshara > Auberdine, Darkshore
+	},
+	[31] = { -- Thalanaar, Feralas
+		[32] = { [41] = { 27, 3 } }, -- Theramore, Dustwallow Marsh > Feathermoon, Feralas
+	},
+	[43] = { -- Aerie Peak, The Hinterlands
+		[16] = { [66] = { 15, 4 } }, -- Refuge Pointe, Arathi > Chillwind Camp, Western Plaguelands
+	},
+	[64] = { -- Talrendis Point, Azshara
+		[32] = { [28] = { 23, 1 } }, -- Theramore, Dustwallow Marsh > Astranaar, Ashenvale
 	},
 	[71] = { -- Morgan's Vigil, Burning Steppes
 		[5] = { [74] = { 11, 5 } }, -- Lakeshire, Redridge > Thorium Point, Searing Gorge
+		[74] = { [5] = { 10, 8 } }, -- Thorium Point, Searing Gorge > Lakeshire, Redridge
 	},
 	[74] = { -- Thorium Point, Searing Gorge
+		[6] = { [71] = { 18, 4 } }, -- Ironforge, Dun Morogh > Morgan's Vigil, Burning Steppes
 		[71] = { [6] = { 11, 5 } }, -- Morgan's Vigil, Burning Steppes > Ironforge, Dun Morogh
 	},
 }
@@ -75,8 +104,10 @@ sim.SPEED_MODIFIERS = {
 sim.NODE_SPEEDS = {
 }
 
--- Taxi maps where a speed that was set by a path carries on into the next path (the flight does not go back to the speed of the taxi map as a path begins, a slow part of a path goes on past the taxi node).
-sim.AREA_CARRY = {
+-- Paths that change how fast the rest of the flight is flown: a flight that flies on from one flies everything after it at this share of the speeds it would have.
+-- A flight that ends on the path is not changed.
+---@type table<number, number>
+sim.PATH_SHARES = {
 }
 
 -- Taxi maps where the stopwatch keeps the estimate and is not adjusted while we fly.
@@ -99,6 +130,7 @@ sim.AREA_SPACING = {
 -- Paths that change the flight speed as they pass their points, as `[pathId] = { [point index] = speed }`. The speed is flown from that point until a later point of the path changes it.
 -- These speeds are not part of the client data, so they come from recorded flights. The first point of a path must have a speed.
 sim.PATH_SPEEDS = {
+	[225] = { [1] = 30 }, -- Feathermoon, Feralas > Auberdine, Darkshore
 }
 
 -- The speeds a path is flown at when the flight takes off on it or lands on it, as `[pathId] = { takeoff = { speed of each point }, landing = { speed of each point } }`. They are the speeds of `AREA_RAMPS` for the path: the ramps of the taxi map are not used at the end of the flight where the path has its own.

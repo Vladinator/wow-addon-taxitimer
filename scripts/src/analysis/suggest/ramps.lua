@@ -176,7 +176,7 @@ return function(ctx, common)
 		for _, list in pairs(takeoffs.byKey) do takeoffTotal = takeoffTotal + #list end
 		for _, list in pairs(landings.byKey) do landingTotal = landingTotal + #list end
 		if takeoffCount < 2 or landingCount < 2 or takeoffCount * 2 <= takeoffTotal or landingCount * 2 <= landingTotal then
-			out[#out + 1] = "    not sure about this one as too few flights agree, fly a few more single path flights on this taxi map"
+			out[#out + 1] = "    not sure about this one, as the flights of the taxi map do not agree on it: the paths that differ get speeds of their own"
 			return -- it is not written, so the paths are looked at with what the sim file has
 		end
 		if takeoff == "" and landing == "" then
