@@ -3,3 +3,5 @@ enable-nolib-creation: no
 ignore:
   - scripts
   - .travis.yml
+plain-copy:
+  - libs/TaxiTimerLib/db_*.lua
