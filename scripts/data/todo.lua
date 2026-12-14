@@ -5,9 +5,6 @@ return {
 	forever = {
 	},
 	mainline = {
-		{ key = "path 4289", route = "1453,1462" },
-		{ key = "path 4483", route = "1384,1462" },
-		{ key = "path 4691", route = "1462,1440" },
-		{ key = "path 4736", route = "1518,1539" },
+		{ key = "path 4292", route = "1451,1462" },
 	},
 }

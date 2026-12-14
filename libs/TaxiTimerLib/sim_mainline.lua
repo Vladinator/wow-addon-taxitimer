@@ -134,6 +134,7 @@ sim.NODE_JOINS = {
 	},
 	[1440] = { -- Zangarra, Talador
 		[1447] = { [1646] = { 8, 3 } }, -- Fort Wrynn (Alliance), Talador > Vault of the Earth, Tanaan Jungle
+		[1462] = { [1643] = { 10, 2 }, [1648] = { 11, 4 } }, -- Terokkar Refuge, Talador > Aktar's Post, Tanaan Jungle; Sha'naari Refuge, Tanaan Jungle
 	},
 	[1447] = { -- Fort Wrynn (Alliance), Talador
 		[1448] = { [1645] = { 4, 5 } }, -- Redemption Rise, Talador > The Iron Front, Tanaan Jungle
@@ -147,15 +148,21 @@ sim.NODE_JOINS = {
 		[1502] = { [1420] = { 7, 2 }, [1447] = { 7, 3 } }, -- The Ring of Trials, Nagrand > Stormshield (Alliance), Ashran; Fort Wrynn (Alliance), Talador
 		[1506] = { [1448] = { 16, 3 } }, -- Telaari Station, Nagrand > Redemption Rise, Talador
 	},
+	[1451] = { -- Anchorite's Sojourn, Talador
+		[1440] = { [1384] = { 8, 3 } }, -- Zangarra, Talador > Exile's Rise, Shadowmoon Valley
+	},
 	[1453] = { -- Exarch's Refuge, Talador
 		[1513] = { [1462] = { 8, 4 } }, -- Apexis Excavation, Spires of Arak > Terokkar Refuge, Talador
+	},
+	[1462] = { -- Terokkar Refuge, Talador
+		[1384] = { [1450] = { 14, 4 } }, -- Exile's Rise, Shadowmoon Valley > Shattrath City, Talador
 	},
 	[1467] = { -- The Draakorium, Shadowmoon Valley
 		[1382] = { [1556] = { 6, 3 } }, -- Twilight Glade, Shadowmoon Valley > Tranquil Court, Shadowmoon Valley
 	},
 	[1468] = { -- Elodor (Alliance), Shadowmoon Valley
 		[1383] = { [1646] = { 5, 2 } }, -- Path of the Light, Shadowmoon Valley > Vault of the Earth, Tanaan Jungle
-		[1556] = { [1646] = { 9, 1 } }, -- Tranquil Court, Shadowmoon Valley > Vault of the Earth, Tanaan Jungle
+		[1556] = { [1384] = { 10, 4 }, [1646] = { 9, 1 } }, -- Tranquil Court, Shadowmoon Valley > Exile's Rise, Shadowmoon Valley; Vault of the Earth, Tanaan Jungle
 		[1646] = { [1556] = { 14, 5 } }, -- Vault of the Earth, Tanaan Jungle > Tranquil Court, Shadowmoon Valley
 	},
 	[1493] = { -- Southport, Spires of Arak
@@ -425,6 +432,9 @@ sim.NODE_STOPS = {
 	[1745] = { -- Lorna's Watch, Stormheim
 		[1863] = { [1759] = 7 }, -- Hafr Fjall, Stormheim > Ironhorn Enclave, Highmountain
 	},
+	[2794] = { -- Teerakai, Ohn'ahran Plains
+		[2792] = { [2874] = 11 }, -- Maruukai, Ohn'ahran Plains > Old Loamm Road, Ohn'ahran Plains
+	},
 }
 
 -- Seconds added to when the bar shows a passed taxi node, where the stop can still be asked for later (never past landing there).
@@ -505,13 +515,17 @@ sim.PATH_SPEEDS = {
 	[4235] = { [3] = 40, [4] = 50, [5] = 40 }, -- Shattrath City, Talador > Redemption Rise, Talador
 	[4277] = { [1] = 50 }, -- Twilight Glade, Shadowmoon Valley > The Draakorium, Shadowmoon Valley
 	[4280] = { [1] = 40, [4] = 50, [5] = 40 }, -- Path of the Light, Shadowmoon Valley > Elodor (Alliance), Shadowmoon Valley
+	[4289] = { [11] = 40 }, -- Exarch's Refuge, Talador > Terokkar Refuge, Talador
+	[4290] = { [3] = 40, [4] = 50, [6] = 40 }, -- Terokkar Refuge, Talador > Exarch's Refuge, Talador
 	[4370] = { [1] = 40, [4] = 45 }, -- The Ring of Trials, Nagrand > Yrel's Watch, Nagrand
 	[4375] = { [1] = 45, [7] = 40, [8] = 30 }, -- Yrel's Watch, Nagrand > The Ring of Trials, Nagrand
 	[4426] = { [8] = 40 }, -- Pinchwhistle Gearworks, Spires of Arak > Talon Watch, Spires of Arak
 	[4428] = { [3] = 40, [7] = 50, [10] = 40 }, -- Southport, Spires of Arak > Pinchwhistle Gearworks, Spires of Arak
 	[4446] = { [1] = 40, [4] = 50 }, -- The Ring of Trials, Nagrand > Shattrath City, Talador
 	[4447] = { [1] = 40, [4] = 50 }, -- Shattrath City, Talador > The Ring of Trials, Nagrand
+	[4483] = { [1] = 40, [4] = 50, [14] = 40 }, -- Exile's Rise, Shadowmoon Valley > Terokkar Refuge, Talador
 	[4542] = { [7] = 40 }, -- Apexis Excavation, Spires of Arak > Exarch's Refuge, Talador
+	[4736] = { [8] = 40 }, -- Wildwood Wash, Gorgrond > Skysea Ridge, Gorgrond
 	[4756] = { [1] = 40, [4] = 50, [7] = 40 }, -- Shattrath City, Talador > Fort Wrynn (Alliance), Talador
 	[4787] = { [19] = 40 }, -- Stormshield (Alliance), Ashran > Shattrath City, Talador
 	[4788] = { [3] = 40, [4] = 50 }, -- Shattrath City, Talador > Stormshield (Alliance), Ashran
@@ -524,6 +538,7 @@ sim.PATH_SPEEDS = {
 	[5072] = { [1] = 45, [5] = 50 }, -- Zangarra, Talador > Vault of the Earth, Tanaan Jungle
 	[5088] = { [1] = 15, [2] = 30, [3] = 40, [4] = 50, [15] = 40, [16] = 30 }, -- Vault of the Earth, Tanaan Jungle > Elodor (Alliance), Shadowmoon Valley
 	[5090] = { [1] = 15, [2] = 30, [3] = 40, [4] = 50 }, -- The Iron Front, Tanaan Jungle > Fort Wrynn (Alliance), Talador
+	[5097] = { [11] = 30, [12] = 50 }, -- Aktar's Post, Tanaan Jungle > Wildwood Wash, Gorgrond
 	[5111] = { [8] = 35 }, -- Malo's Lookout, Tanaan Jungle > Aktar's Post, Tanaan Jungle
 	[5360] = { [1] = 30, [9] = 45, [10] = 50, [11] = 40, [12] = 30 }, -- Lorlathil, Val'sharah > Challiane's Terrace, Azsuna
 	[5361] = { [5] = 45, [6] = 40, [7] = 35, [8] = 30 }, -- Challiane's Terrace, Azsuna > Lorlathil, Val'sharah
@@ -596,15 +611,19 @@ sim.PATH_RAMPS = {
 	[4234] = { takeoff = { 30, 30 }, landing = { 30 } }, -- Redemption Rise, Talador > Shattrath City, Talador
 	[4235] = { landing = { 30 } }, -- Shattrath City, Talador > Redemption Rise, Talador
 	[4280] = { takeoff = { 30, 30 } }, -- Path of the Light, Shadowmoon Valley > Elodor (Alliance), Shadowmoon Valley
+	[4289] = { takeoff = { 30, 30, 40 }, landing = { 30 } }, -- Exarch's Refuge, Talador > Terokkar Refuge, Talador
+	[4290] = { landing = { 30 } }, -- Terokkar Refuge, Talador > Exarch's Refuge, Talador
 	[4370] = { takeoff = { 30, 30 }, landing = { 40, 30 } }, -- The Ring of Trials, Nagrand > Yrel's Watch, Nagrand
 	[4375] = { takeoff = { 30, 30, 40 } }, -- Yrel's Watch, Nagrand > The Ring of Trials, Nagrand
 	[4426] = { takeoff = { 30, 30, 40 } }, -- Pinchwhistle Gearworks, Spires of Arak > Talon Watch, Spires of Arak
 	[4428] = { landing = { 30 } }, -- Southport, Spires of Arak > Pinchwhistle Gearworks, Spires of Arak
 	[4446] = { takeoff = { 30, 30 }, landing = { 40, 30 } }, -- The Ring of Trials, Nagrand > Shattrath City, Talador
 	[4447] = { takeoff = { 30, 30 }, landing = { 40, 30 } }, -- Shattrath City, Talador > The Ring of Trials, Nagrand
+	[4483] = { takeoff = { 30, 30 }, landing = { 30 } }, -- Exile's Rise, Shadowmoon Valley > Terokkar Refuge, Talador
 	[4542] = { takeoff = { 30, 30, 40, 40 } }, -- Apexis Excavation, Spires of Arak > Exarch's Refuge, Talador
 	[4543] = { takeoff = { 15, 30, 40 } }, -- Stormshield (Alliance), Ashran > Wildwood Wash, Gorgrond
 	[4689] = { takeoff = { 40, 40, 40 } }, -- Bloodmaul Slag Mines, Frostfire Ridge > Throne of the Elements, Nagrand
+	[4736] = { takeoff = { 30, 30, 40 }, landing = { 30 } }, -- Wildwood Wash, Gorgrond > Skysea Ridge, Gorgrond
 	[4756] = { takeoff = { 30, 30 }, landing = { 30 } }, -- Shattrath City, Talador > Fort Wrynn (Alliance), Talador
 	[4762] = { landing = { 40, 40, 30 } }, -- Shattrath City, Talador > Apexis Excavation, Spires of Arak
 	[4787] = { takeoff = { 15, 25, 40, 40, 40 }, landing = { 40, 40 } }, -- Stormshield (Alliance), Ashran > Shattrath City, Talador
@@ -625,6 +644,7 @@ sim.PATH_RAMPS = {
 	[5079] = { takeoff = { 15, 30, 40 }, landing = { 40, 30 } }, -- Bastion Rise, Gorgrond > The Iron Front, Tanaan Jungle
 	[5090] = { landing = { 40, 30 } }, -- The Iron Front, Tanaan Jungle > Fort Wrynn (Alliance), Talador
 	[5094] = { takeoff = { 15, 30, 40 }, landing = { 45, 40, 30 } }, -- Vault of the Earth, Tanaan Jungle > Zangarra, Talador
+	[5097] = { landing = { 40, 20 } }, -- Aktar's Post, Tanaan Jungle > Wildwood Wash, Gorgrond
 	[5108] = { takeoff = { 15, 30, 40, 45 }, landing = { 40, 30 } }, -- Sha'naari Refuge, Tanaan Jungle > Vault of the Earth, Tanaan Jungle
 	[5111] = { takeoff = { 15, 35, 40 }, landing = { 25 } }, -- Malo's Lookout, Tanaan Jungle > Aktar's Post, Tanaan Jungle
 	[5116] = { landing = { 45, 40, 30 } }, -- Sha'naari Refuge, Tanaan Jungle > Zangarra, Talador

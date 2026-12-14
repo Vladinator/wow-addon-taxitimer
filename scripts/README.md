@@ -119,3 +119,11 @@ lua scripts/analyze.lua --check
 ```
 
 The first runs the addon and the analysis against a stand-in for the game. The second replays every recorded flight and compares it to the baseline. Both fail with exit code 1 and say what. Once a change is looked into and good, `--update-baseline` accepts it.
+
+## Speed-ups to consider later
+
+A pass with suggestions takes about 80 sec for 1062 flights, and `--routine` and `--audit` run several.
+
+- **Run the games of the audit side by side.** They are separate child runs that wait for each other. Small change, modest gain (retail is most of it).
+- **Only test a change on the flights it touches.** Most of a pass replays every flight along the simulated route for each change that is tried, though only flights on its paths can differ. This is what stops the time growing with all recordings; a larger change to `analysis/suggest/`.
+- **Comparing flight tracks at a taxi node** (`analysis/diverge.lua`) is remembered per run but still grows with the square of the flights there. A grid of the samples would make it linear.

@@ -68,13 +68,15 @@ return function(ctx, common)
 		return ofNode
 	end
 
+	local diverge = dofile(ctx.dir .. "/src/analysis/diverge.lua") -- loaded once: it remembers the tracks it compared
+
 	-- by taxi node and the nodes flown from and to
 	---@param analyses FlightAnalysis[]
 	---@return table<string, SuggestJoin> byKey
 	---@return string[] order
 	local function collectJoins(analyses)
 		local byKey, order = {}, {} ---@type table<string, SuggestJoin>, string[]
-		local findDivergence, findWindow = dofile(ctx.dir .. "/src/analysis/diverge.lua")(analyses)
+		local findDivergence, findWindow = diverge(analyses)
 		for _, a in ipairs(analyses) do
 			local geometry = a:geometry()
 			if not a.incomplete and #a.track >= 2 and a.record.area and geometry then

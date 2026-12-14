@@ -24,11 +24,22 @@ local DIVERGE_NEAR = 8 -- yards from the track of the flight that landed that a 
 ---@field notch number Seconds after take off the bar shows the taxi node: the last time it offers the stop.
 ---@field landed boolean If the flight landed at the taxi node.
 
+-- the tracks of two flights do not change, and comparing them is most of the time of a run
+local samples = setmetatable({}, { __mode = "k" }) ---@type table<FlightAnalysis, table<FlightAnalysis, number|false>>
+
 ---The end of the longest stretch of the passer on the lander's track: where the two routes divide.
 ---@param passer FlightAnalysis
 ---@param lander FlightAnalysis
 ---@return number? sample
 local function divergenceSample(passer, lander)
+	local known = samples[passer]
+	if not known then
+		known = {}
+		samples[passer] = known
+	end
+	if known[lander] ~= nil then
+		return known[lander] or nil
+	end
 	local track = passer.track
 	local best, runStart ---@type number?, number?
 	local bestLength = 0
@@ -45,6 +56,7 @@ local function divergenceSample(passer, lander)
 			runStart = nil
 		end
 	end
+	known[lander] = best or false
 	return best
 end
 
