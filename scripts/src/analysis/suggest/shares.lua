@@ -1,7 +1,7 @@
--- The paths that change how fast the rest of the flight is flown, as `PATH_SHARES`: the flights that fly on from one fly what comes after it at a share of the speeds.
--- Paths that are slow look the same from those flights, so it takes a flight that got to the same paths another way at the speeds of the taxi map to tell.
+-- Paths after which the rest of the flight is flown at a share of the speeds, as `PATH_SHARES`.
+-- Slow paths look the same: only a flight that got to the same paths another way at full speed tells.
 
-local SHARE_MIN_SECONDS = 5 -- seconds the paths of the flights that fly on from the path must get closer by in all
+local SHARE_MIN_SECONDS = 5 -- seconds the flights that fly on from the path must get closer by in all, on their paths
 local SHARE_STEP = 0.05 -- what a share is rounded to
 
 ---@param ctx AnalysisContext
@@ -12,11 +12,11 @@ return function(ctx, common)
 	local format = string.format
 	local override, secondsOff = common.override, common.secondsOff
 
-	---A flight with the paths it flew in order, and for each the share of the speed of the taxi map each of its stretches was flown at with the yards of it.
+	---A flight with its paths in order, and per path the share of the map speed and yards of each stretch.
 	---@class SuggestShareFlight
 	---@field flight SuggestFlight
 	---@field paths number[]
-	---@field flown { share: number, yards: number }[][] By the place of the path among the paths of the flight.
+	---@field flown { share: number, yards: number }[][] By the place of the path in the flight.
 
 	-- the share most of the yards were flown at, to the nearest step
 	---@param yards table<number, number>
@@ -31,12 +31,12 @@ return function(ctx, common)
 		return best
 	end
 
-	-- The share the flight flew at after the path at a place among its paths, with the shares the simulation has now taken out of what comes later.
+	-- The share flown after the path at place `after`, with the later shares of the simulation taken out.
 	---@param lib TaxiTimerLib-1.0
 	---@param f SuggestShareFlight
 	---@param from number The first place that counts.
 	---@param to number The last place that counts.
-	---@param after number The place of the path the share would be of: the shares of the paths before it are in force, the ones from it on are taken out.
+	---@param after number Shares before this place are in force, from it on taken out.
 	---@return number? share
 	local function shareFlown(lib, f, from, to, after)
 		local yards = {} ---@type table<number, number>
@@ -55,14 +55,14 @@ return function(ctx, common)
 		return most(yards)
 	end
 
-	-- the flights with what they flew, the speeds as they were flown (they are read as the ones before the shares the sim file has)
+	-- speeds are read as the ones before the shares the sim file has
 	---@param m SuggestMap
 	---@return SuggestShareFlight[]
 	local function flightsFlown(m)
 		local all = {} ---@type SuggestShareFlight[]
 		for _, flight in ipairs(m.tried) do
 			local first = (flight.analysis.record.route or {})[1]
-			-- a flight on the mount of a taxi node with its own speed says nothing of the speed of the taxi map
+			-- a flight on a mount with its own speed says nothing of the taxi map
 			if first and not m.sim.nodes[first] then
 				local f = { flight = flight, paths = {}, flown = {} } ---@type SuggestShareFlight
 				local read = 1
@@ -89,7 +89,7 @@ return function(ctx, common)
 	---@field flights SuggestFlight[]
 	---@field gain number
 
-	-- The path whose share brings its flights the closest, with the shares the simulation has now.
+	-- The path whose share brings its flights the closest.
 	---@param m SuggestMap
 	---@param all SuggestShareFlight[]
 	---@return SuggestShareFound? found
@@ -124,8 +124,8 @@ return function(ctx, common)
 					later[id] = true
 				end
 			end
-			-- a flight that got to one of the paths after it another way, and flew it at the speed of the taxi map
-			-- one that flew it at the share too says the path is slow by itself, which is for its own speeds
+			-- needs a flight that got to a later path another way and flew it at the speed of the taxi map
+			-- one that flew it at the share too says the path itself is slow: left to its own speeds
 			local other, slow = false, false
 			for _, f in ipairs(all) do
 				local came = false
@@ -160,7 +160,7 @@ return function(ctx, common)
 		for path, share in pairs(lib.Sim.PATH_SHARES) do
 			had[path] = share
 		end
-		-- one at a time, the one that helps the most first: what comes after it is slower for the paths before it too, and is theirs no more once it has its share
+		-- one at a time, best first: until a path has its share, the paths before it look slow too
 		local restores = {} ---@type (fun())[]
 		local found = closest(m, all)
 		while found do
@@ -174,7 +174,7 @@ return function(ctx, common)
 			restores[#restores + 1] = override(lib.Sim, "PATH_SHARES", found.path, found.value)
 			found = closest(m, all)
 		end
-		-- the flights were read with the shares the sim file has, so the paths are looked at with those
+		-- the flights were read with the shares of the sim file, so those stay for the paths
 		for i = #restores, 1, -1 do
 			restores[i]()
 		end

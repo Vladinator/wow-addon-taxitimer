@@ -1,5 +1,5 @@
--- What a suggestion says when it is not written yet, so the ones that wait are told from the ones that are written.
--- One flight is enough to go by, as a flight is flown the same every time: a suggestion waits for what it can not tell, not for how many flights it has.
+-- What a suggestion says when it is not written yet.
+-- One flight is enough: a suggestion waits for what it can not tell, not for more flights.
 
 local held = {}
 
@@ -9,12 +9,11 @@ held.SMALL = "too little on its own" -- it is written when a flight is further o
 held.OWN = "its own path is further off with it on that flight" -- said with `WORSE`: the change is not what a flight that passes through flies
 held.OTHER = "it is right about its own path there, path %d is what that flight is off for" -- said with `WORSE`: the change showed what it made up for
 
-local MADE_UP_SHARE = 0.5 -- how much of what the paths of a flight are closer by the flight as a whole can be further off by
+local MADE_UP_SHARE = 0.5 -- share of what the paths of a flight are closer by that the flight as a whole can be further off by
 
 local WAITS = { held.WORSE, held.NO_ONWARD, held.SMALL }
 
--- If a suggestion is not written.
----@param text string The suggestion.
+---@param text string
 ---@param after string The line after it, if that is not a suggestion of its own.
 ---@return boolean
 function held.waits(text, after)
@@ -26,11 +25,10 @@ function held.waits(text, after)
 	return false
 end
 
--- The seconds a flight is further off by: neither its paths nor the flight as a whole are to end further off.
--- A flight whose paths are closer can be further off as a whole by half as much, as it was only close where its paths made up for each other.
--- Not by all of it: the paths of a flight can all be off the same way then, which is not closer.
----@param paths? number The seconds its paths are further off by in all, nothing where they were not seen.
----@param whole number The seconds the flight as a whole is further off by.
+-- Seconds a flight is further off by: neither its paths nor the whole flight are to end further off.
+-- With closer paths the whole may be further off by half as much, not all: the paths could all be off the same way.
+---@param paths? number Seconds its paths are further off by in all, nil where they were not seen.
+---@param whole number Seconds the flight as a whole is further off by.
 ---@return number
 function held.furtherOff(paths, whole)
 	if not paths then

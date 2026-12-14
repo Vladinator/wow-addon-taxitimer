@@ -1,20 +1,19 @@
--- The flights that would settle what the suggestions wait for, and what became of the ones that were listed the last time.
--- A route that is recorded shows nothing new when it is flown again, so each one listed is a route no flight has flown, between taxi nodes a flight can start and end at.
--- For a change a flight disagrees with it is the path that flight is off on where the change is right about its own, and else the shortest part of that flight's route with the path or taxi node in it.
+-- The flights that would settle what the suggestions wait for, and what became of the ones listed last time.
+-- A recorded route shows nothing new when flown again, so each one listed is a route no flight has flown.
 
 ---A flight to fly, or what waits where no flight can tell.
 ---@class TodoItem
----@field key string What it settles, the table and the entry.
----@field route? number[] The taxi nodes to fly, nothing where every route that could tell is recorded.
+---@field key string What it settles: the table and the entry.
+---@field route? number[] Taxi nodes to fly, nil where every route that could tell is recorded.
 ---@field why string
----@field seconds? number The seconds it is about, nothing where it is not about seconds.
+---@field seconds? number Seconds it is about, if any.
 
 ---@class Todo
 ---@field list fun(analyses: FlightAnalysis[], lines: string[], notes: string[]): TodoItem[]
 ---@field print fun(items: TodoItem[], data: TaxiData, all?: boolean)
 ---@field since fun(client: string, items: TodoItem[], analyses: FlightAnalysis[])
 
-local MIN_SECONDS = 3 -- seconds an item has to be about to be listed, less is hardly more than the samples of a flight can tell and not worth a flight
+local MIN_SECONDS = 3 -- seconds an item must be about to be listed: less is within what the samples can tell
 
 ---@param ctx AnalysisContext
 ---@return Todo
@@ -42,7 +41,7 @@ return function(ctx)
 		return recorded
 	end
 
-	-- the parts of a route that have the taxi nodes from `first` to `last` of it in them, the shortest first and not the route itself
+	-- the parts of a route that include its taxi nodes `first` to `last`, shortest first, not the route itself
 	---@param route number[]
 	---@param first number
 	---@param last number
@@ -77,7 +76,7 @@ return function(ctx)
 		end
 	end
 
-	-- the first of the routes that no flight has flown and that can be: a flight does not start or end at a taxi node that is only passed
+	-- the first route no flight has flown that can be: none starts or ends at a taxi node that is only passed
 	---@param data TaxiData
 	---@param routes number[][]
 	---@param recorded table<string, number>
@@ -92,7 +91,7 @@ return function(ctx)
 
 	-- the taxi nodes an entry is about, one after the other as they are flown
 	---@param data TaxiData
-	---@param name string The table.
+	---@param name string
 	---@param line string
 	---@return number[]?
 	local function nodesOf(data, name, line)
@@ -159,7 +158,7 @@ return function(ctx)
 						or format("flight %d is further off with it and every shorter part of its route is flown or has an end that is only passed, so no flight can tell and it is for the analysis to", against),
 				}
 			elseif name == "NODE_SPEEDS" and nodes and key and line:find(held.NO_ONWARD, 1, true) then
-				-- a route from the taxi node that goes on past another, which a flight through it shows there is
+				-- a route from the taxi node that goes on past another, shown to exist by a flight through it
 				local routes = {} ---@type number[][]
 				for _, a in ipairs(analyses) do
 					local at = a.record.route and find(a.record.route, nodes)
@@ -211,7 +210,7 @@ return function(ctx)
 		return name:match(", ([^,]+)$") or name
 	end
 
-	-- The routes in an order to fly them in: one that begins where the one before it ended comes next, then one that begins in the zone it ended in.
+	-- Flying order: next the route that begins where the last ended, else one that begins in its zone.
 	---@param data TaxiData
 	---@param routes number[][]
 	---@return number[][]
@@ -237,7 +236,7 @@ return function(ctx)
 
 	---@param items TodoItem[]
 	---@param data TaxiData
-	---@param all? boolean If the ones that are about less than a few seconds are listed too.
+	---@param all? boolean List the ones about less than a few seconds too.
 	function todo.print(items, data, all)
 		local routes, toFly, rest = {}, {}, {} ---@type table<string, string[]>, number[][], TodoItem[]
 		local small = 0
@@ -274,10 +273,10 @@ return function(ctx)
 		end
 	end
 
-	-- Says what became of the flights that were listed the last time, and keeps the ones that are listed now.
+	-- Says what became of the flights listed the last time, and keeps the ones listed now.
 	---@param client string
 	---@param items TodoItem[]
-	---@param analyses FlightAnalysis[] The flights of the game.
+	---@param analyses FlightAnalysis[]
 	function todo.since(client, items, analyses)
 		local chunk = ctx.shim.loadfile(savedPath, {})
 		local saved = chunk and chunk() or {} ---@type table<string, { key: string, route: string }[]>

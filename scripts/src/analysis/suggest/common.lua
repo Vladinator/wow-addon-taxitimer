@@ -1,19 +1,18 @@
--- What the parts of the suggestions have in common: changing the tables of the simulation for a moment, and how far off the estimates are.
+-- Shared by the suggestions: changing sim tables for a moment, and how far off the estimates are.
 
 ---A flight the speeds of a taxi map are tried on.
 ---@class SuggestFlight
----@field index number The number of the flight among the recorded ones.
+---@field index number Its number among the recorded ones.
 ---@field analysis FlightAnalysis
 ---@field geometry TaxiTimerLib-1.0_FlightGeometry
 ---@field intervals FlownStretch[]
----@field seconds number How long the flight took, without the time spent loading.
+---@field seconds number Without the time spent loading.
 
----The tables of the simulation that are changed for a moment.
 ---@alias SuggestTable "AREA_SPEEDS"|"AREA_DISTANCE_SCALE"|"AREA_RAMPS"|"AREA_SPACING"|"NETWORK_SPEEDS"|"NETWORK_RAMPS"|"NETWORK_SPACING"|"NODE_SPEEDS"|"PATH_SHARES"|"NODE_JOINS"|"NODE_STOPS"|"NODE_STOP_OFFSETS"|"RETRACE_EXCEPTIONS"|"PATH_SPEEDS"|"PATH_RAMPS"
 
----The tables of the simulation as they were when the suggestions began, the changes that are tried are in the entries of these.
+---The sim tables as they were when the suggestions began.
 ---@class SuggestSim
----@field names { speeds: SuggestTable, ramps: SuggestTable, spacing: SuggestTable } What the tables of the taxi maps are called, or those of the networks.
+---@field names { speeds: SuggestTable, ramps: SuggestTable, spacing: SuggestTable } Of the taxi maps, or of the networks.
 ---@field speeds table<number, number>
 ---@field ramps table<number, TaxiTimerLib-1.0_TaxiAreaRamp>
 ---@field spacing table<number, number[][]>
@@ -21,25 +20,25 @@
 ---@field paths table<number, table<number, number>>
 ---@field pathRamps table<number, TaxiTimerLib-1.0_PathRamp>
 
----What is looked at for one taxi map. Each part of the suggestions adds what it suggests to `out`, and what puts back what it changed to `restores`.
+---One taxi map: each part adds its suggestions to `out` and its undo to `restores`.
 ---@class SuggestMap
 ---@field lib TaxiTimerLib-1.0
 ---@field sim SuggestSim
 ---@field scale number
----@field transit table<number, number> The taxi nodes that flights only pass through, which are not places to fly from or to.
----@field map number The taxi map.
----@field key number What the entries are for: the taxi map, or the isolated network where the flights are those of one (`lib.GetIsolatedNetwork`).
+---@field transit table<number, number> Taxi nodes flights only pass through.
+---@field map number
+---@field key number The taxi map, or its isolated network.
 ---@field network boolean
----@field label string What it is called in what is printed.
----@field comment string What the lines of its entries end with: the name of a network, nothing for a taxi map.
----@field flights FlightAnalysis[] The flights on it.
----@field cruise number The speed most of the time was flown at.
----@field tried SuggestFlight[] The flights the speeds are tried on, filled in when they are observed.
+---@field label string Its name in print.
+---@field comment string Ends its entry lines: the network name, or nothing.
+---@field flights FlightAnalysis[]
+---@field cruise number The speed flown most of the time.
+---@field tried SuggestFlight[] Filled in when observed.
 ---@field out string[]
 ---@field restores (fun())[]
----@field onPath? table<number, SuggestFlight[]> The flights that fly each path, filled in when it is asked for.
----@field odd number How many of the flights are `ODD_SECONDS` or more off with the tables the simulation has (filled in when the suggestions for the taxi map are done).
----@field average number How far off the estimates of the flights are, as the seconds on average.
+---@field onPath? table<number, SuggestFlight[]> Filled in on demand.
+---@field odd number Flights `ODD_SECONDS` or more off, filled in at the end.
+---@field average number Seconds off on average.
 ---@field worst number And at worst.
 
 ---@param ctx AnalysisContext
@@ -51,31 +50,30 @@ return function(ctx)
 
 	local common = {}
 
-	common.ODD_SECONDS = 10 -- seconds a flight can be off by before the data of its taxi map looks odd
-	common.THIN = "one flight" -- what a suggestion says when one flight is all there is to go by, which is enough
+	common.ODD_SECONDS = 10 -- seconds off at which the data of a taxi map looks odd
+	common.THIN = "one flight" -- said by a suggestion that goes by one flight, which is enough
 	common.SMALL = held.SMALL
 	common.NO_ONWARD = held.NO_ONWARD
 
-	-- if a suggestion is one that is written
 	---@param line string?
 	---@return boolean
 	function common.isWritten(line)
 		return line ~= nil and not held.waits(line, "")
 	end
 
-	-- how a suggestion says it goes by one flight, to put at the end of what is in brackets after it
-	---@param flights number How many flights it goes by.
+	-- for the end of the brackets after a suggestion
+	---@param flights number
 	---@return string
 	function common.thinNote(flights)
 		return flights < 2 and (", " .. common.THIN) or ""
 	end
 
-	-- sets `sim[name][key]` and returns what puts it back
+	-- returns the undo
 	---@param lib TaxiTimerLib-1.0_Sim
 	---@param name SuggestTable
 	---@param key number
 	---@param value any
-	---@return fun() restore Puts back what it was.
+	---@return fun() restore
 	function common.override(lib, name, key, value)
 		local tbl = lib[name]
 		local old = tbl[key]
@@ -85,7 +83,7 @@ return function(ctx)
 		end
 	end
 
-	-- The speeds after taking off and before landing a flight goes by where its paths have none: those of its network where the library flies it by them, else those of its taxi map.
+	-- The ramp of a flight where its paths have none: of its network if the library flies by it, else of its taxi map.
 	---@param a FlightAnalysis
 	---@return TaxiTimerLib-1.0_TaxiAreaRamp?
 	function common.rampOf(a)
@@ -97,7 +95,7 @@ return function(ctx)
 		return area and sim.AREA_RAMPS[area] or nil
 	end
 
-	-- The same for the flights that are looked at together: a network without a speed is still flown by its taxi map.
+	-- a network without a speed is still flown by its taxi map
 	---@param m SuggestMap
 	---@return TaxiTimerLib-1.0_TaxiAreaRamp?
 	function common.rampOfMap(m)
@@ -108,7 +106,7 @@ return function(ctx)
 		return sim.AREA_RAMPS[m.map]
 	end
 
-	-- The seconds a flight is off by with the tables the simulation has now: path by path where it was seen flying them, as a flight that is too long on one path and too short on another is not right.
+	-- Path by path where seen: too long on one path and too short on another is not right.
 	---@param lib TaxiTimerLib-1.0
 	---@param area number
 	---@param flight SuggestFlight
@@ -121,10 +119,9 @@ return function(ctx)
 		return flight.analysis:pathsOff() or abs(flight.seconds - info.duration)
 	end
 
-	-- How far off the estimates of the flights are with the tables the simulation has now, as the seconds on average and at worst.
-	-- By the whole flight: it is what the speeds of a taxi map are fitted with, over all of its flights and many times.
+	-- By the whole flight: what the speeds of a taxi map are fitted with.
 	---@param lib TaxiTimerLib-1.0
-	---@param area number The taxi map.
+	---@param area number
 	---@param flights SuggestFlight[]
 	---@return number average
 	---@return number worst
@@ -145,7 +142,7 @@ return function(ctx)
 		return sum / count, worst
 	end
 
-	-- how many seconds the estimate of each of the flights is off by, in the order of the flights, with the tables the simulation has now
+	-- seconds each flight is off by
 	---@param lib TaxiTimerLib-1.0
 	---@param area number
 	---@param flights SuggestFlight[]
@@ -158,7 +155,7 @@ return function(ctx)
 		return errors
 	end
 
-	-- how many seconds the estimates of the flights are off by in all, with the tables the simulation has now
+	-- seconds the flights are off by in all
 	---@param lib TaxiTimerLib-1.0
 	---@param area number
 	---@param flights SuggestFlight[]
@@ -171,12 +168,12 @@ return function(ctx)
 		return sum
 	end
 
-	-- the speed flown from each of the points first to last, given the speeds set at some of them
-	---@param speeds table<number, number> The speeds by the point they are set at.
+	-- the speed flown from each point, given the points that set one
+	---@param speeds table<number, number>
 	---@param first number
 	---@param last number
 	---@param initial? number The speed flown before the first point sets one.
-	---@return table<number, number> spread The speed flown from each point.
+	---@return table<number, number> spread
 	function common.spreadSpeeds(speeds, first, last, initial)
 		local points = util.keys(speeds)
 		local speed = initial or 0

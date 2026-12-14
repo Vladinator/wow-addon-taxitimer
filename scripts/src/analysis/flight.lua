@@ -1,15 +1,15 @@
--- The analysis of a single recorded flight: how it was flown, how that compares to what was estimated and why it is off.
+-- The analysis of one recorded flight: how it was flown, and why it is off from its estimate.
 
----A sample of where the flight was, from what the addon recorded.
+---A sample of where the flight was.
 ---@class TrackSample
 ---@field t number Seconds since the flight was picked.
 ---@field x number Matches the x of the taxi data.
----@field y number Matches the y of the taxi data.
----@field map number The map the game said we were on.
----@field speed number The speed the game said we flew at.
+---@field y number
+---@field map number
+---@field speed number
 ---@field timer number The seconds the stopwatch had left.
 ---@field remaining number The yards the addon thought were left.
----@field point number The index in the points of the record of the point nearest to us.
+---@field point number Index in the points of the record of the point nearest to us.
 
 ---What happened between a sample and the one before it.
 ---@class TrackStep
@@ -20,34 +20,34 @@
 
 ---A stretch between two points of the flight, in the order they are flown.
 ---@class FlownStretch
----@field path number The path the stretch is on.
----@field point number The index in the path of the point it starts at.
+---@field path number
+---@field point number Index in the path of the point it starts at.
 ---@field yards number
----@field speed? number The speed flown for most of it to the nearest 5, if we saw it.
+---@field speed? number Speed flown for most of it, to the nearest 5, if seen.
 
 ---What was seen of a path being flown.
 ---@class PathObservation
----@field speeds table<number, number> The speed flown from each point where the speed changed, by the index of the point in the path.
----@field first number The index in the path of the first point flown.
----@field last number The index in the path of the last point flown.
----@field unsure number[] The points we are not sure the speed changed at.
----@field time number The seconds seen flown on the path.
----@field distance number The yards seen flown on the path.
+---@field speeds table<number, number> Speed flown from each point where it changed, by point index in the path.
+---@field first number Index in the path of the first point flown.
+---@field last number Index in the path of the last point flown.
+---@field unsure number[] Points the speed may have changed at.
+---@field time number Seconds seen flown on the path.
+---@field distance number Yards seen flown on the path.
 
 ---A recorded flight and what is known about how it went.
 ---@class FlightAnalysis
----@field index number The number of the flight among the recorded ones.
+---@field index number Number of the flight among the recorded ones.
 ---@field record FlightRecord
 ---@field data TaxiData
 ---@field lib TaxiTimerLib-1.0
 ---@field near number
 ---@field far number
 ---@field warnings string[]
----@field incomplete? string Why the flight does not compare to its estimate, if it doesn't.
+---@field incomplete? string Why the flight does not compare to its estimate.
 ---@field track TrackSample[]
 ---@field steps table<number, TrackStep> `steps[i]` is between sample `i - 1` and sample `i`.
 ---@field hasOverride boolean
----@field noPosition boolean If the game gave no positions (in instances), so only the time and the speed of the samples are of use.
+---@field noPosition boolean No positions from the game (instances): only time and speed are of use.
 ---@field moveTime number
 ---@field stillTime number
 ---@field jumpTime number
@@ -55,11 +55,11 @@
 ---@field travelled2D number
 ---@field travelled number Yards flown going by the speed the game reported.
 ---@field routeMaps table<number, boolean> The maps the points of the flight are on.
----@field sharedMaps table<number, table<number, boolean>> The maps of two points after each other that the flight flies between.
+---@field sharedMaps table<number, table<number, boolean>> Maps of consecutive points the flight flies between.
 ---@field start number Seconds since clicked we took off.
 ---@field end_ number Seconds since clicked we landed.
 ---@field uncertainty number Seconds the actual time can be off by.
----@field stalled? number Seconds the flight stood still at the end, which are left out of `actual`.
+---@field stalled? number Seconds stood still at the end, left out of `actual`.
 ---@field actual number Seconds the flight took.
 ---@field estimate number Seconds the flight was estimated to take.
 ---@field _geometry? TaxiTimerLib-1.0_FlightGeometry|false
@@ -74,14 +74,14 @@ return function(ctx)
 	local INF = util.INF
 	local hypot = util.hypot
 
-	local STALL_SECONDS = 3 -- seconds a flight can stand still at the end before it is a wait for the server and not the landing
-	local MAX_STILL_SECONDS = 20 -- seconds a flight can stand still in one go before the game is seen as having lost it (stops along the way are a few seconds)
-	local MAX_HANG_SECONDS = 4 -- seconds the game can go without a sample on one map before the time of the flight is not trusted (a loading screen is between two maps)
+	local STALL_SECONDS = 3 -- seconds a flight can stand still at the end before it is a wait for the server, not the landing
+	local MAX_STILL_SECONDS = 20 -- seconds still in one go before the game has lost the flight (stops are a few seconds)
+	local MAX_HANG_SECONDS = 4 -- seconds without a sample on one map before the time is not trusted (loading is between two maps)
 	local SPEED_STEP = 5 -- the speeds of the game are to the nearest 5
-	local FINE_STEP = 6.25 -- on some taxi maps a speed can also be a quarter more than one of those (37.5 and 62.5 for 30 and 50)
+	local FINE_STEP = 6.25 -- on some taxi maps a speed can also be a quarter more than one of those
 	local FINE_YARDS = 0.5 -- yards per second a flown speed can be from one of those to be one
 	local FINE_SHARE = 0.02 -- share of the time flown on a taxi map that is at such speeds for the map to have them
-	local JOIN_UNSEEN_POINTS = 2 -- points of a path in a row a flight can go unseen at while loading another map and still be on the path
+	local JOIN_UNSEEN_POINTS = 2 -- points in a row a flight can go unseen at while loading another map and still be on the path
 
 	---@class FlightAnalysis
 	local Flight = {}
@@ -91,10 +91,9 @@ return function(ctx)
 	-- MARK: Construction
 	--
 
-	-- Creates the analysis of a recorded flight.
-	---@param index number The number of the flight among the recorded ones.
+	---@param index number
 	---@param record FlightRecord
-	---@param data TaxiData The taxi data of the game the flight was recorded on.
+	---@param data TaxiData
 	---@param near number Yards from a point to count it as flown.
 	---@param far number Yards from a point to count it as not flown.
 	---@return FlightAnalysis
@@ -107,9 +106,9 @@ return function(ctx)
 			near = near,
 			far = far,
 			warnings = {},
-			incomplete = nil, -- why the flight does not compare to its estimate, if it doesn't
-			track = {}, -- { t, x, y, map, speed, timer, remaining, point } per sample, x and y matching the taxi data
-			steps = {}, -- [i] = { dt, yards (2D), speed, kind } between sample i - 1 and sample i, kind is "move", "still" or "jump"
+			incomplete = nil,
+			track = {},
+			steps = {},
 			hasOverride = false,
 			noPosition = false,
 			moveTime = 0,
@@ -117,9 +116,9 @@ return function(ctx)
 			jumpTime = 0,
 			jumps = 0,
 			travelled2D = 0,
-			travelled = 0, -- yards flown going by the speed the game reported
-			routeMaps = {}, -- [map] = true for the maps the points of the flight are on
-			sharedMaps = {}, -- [map] = { [map] = true } for the maps of two points after each other that the flight flies between
+			travelled = 0,
+			routeMaps = {},
+			sharedMaps = {},
 			start = 0,
 			end_ = 0,
 			uncertainty = 0,
@@ -145,9 +144,8 @@ return function(ctx)
 		return self
 	end
 
-	-- if a position the game gave us on one map can be compared to a point on another
-	-- the game can be on a map of its own that shares its positions with the map the points are on (like Tanaan Jungle and Draenor), which it can not be if the flight has points on that map as well
-	-- unless the flight flies from the one map to the other, which share their positions then
+	-- if a position on one map can be compared to a point on another: the game can be on a map of its own that shares
+-- positions with the map of the points, unless the flight has points on both and does not fly between them
 	---@param seen number
 	---@param map number
 	---@return boolean
@@ -164,7 +162,7 @@ return function(ctx)
 			self.track[#self.track + 1] = { t = s[1], x = x, y = y, map = s[5], speed = s[6], timer = s[7], remaining = s[8], point = s[9] }
 		end
 		local track = self.track
-		-- the game gives no position in instances (`UnitPosition` is nil), so the samples have zeros and the map -1, and there are only the time and the speed
+		-- no positions in instances (`UnitPosition` is nil): samples have zeros and map -1
 		self.noPosition = #track >= 2
 		for _, s in ipairs(track) do
 			if s.x ~= 0 or s.y ~= 0 then
@@ -191,7 +189,7 @@ return function(ctx)
 			else
 				kind = "move"
 				if speed < 1 and dt > 0 then
-					speed = d * scale / dt -- the game didn't tell us the speed so we go by how far we moved
+					speed = d * scale / dt -- the game gave no speed, so go by how far we moved
 				end
 				self.moveTime = self.moveTime + dt
 				self.travelled2D = self.travelled2D + d
@@ -239,13 +237,13 @@ return function(ctx)
 		local last = r.lastTaxi or first
 		local ground = r.lastGround or first
 		local landed = r.landed or last
-		self.start = (ground + first) / 2 -- seconds since clicked we took off
-		self.end_ = (last + landed) / 2 -- seconds since clicked we landed
-		self.uncertainty = ((first - ground) + (landed - last)) / 2 -- seconds the actual time can be off by
+		self.start = (ground + first) / 2
+		self.end_ = (last + landed) / 2
+		self.uncertainty = ((first - ground) + (landed - last)) / 2
 		self.actual = self.end_ - self.start
 		self.estimate = r.estimate or 0
 
-		-- a flight that stands still at the end (the game waiting for the server to hand us over) does not end when we arrive, so it is cut where it stopped moving, the waiting is not part of the flight
+		-- standing still at the end is waiting for the server: cut where it stopped moving
 		local track, steps = self.track, self.steps
 		local lastMove = #track
 		while lastMove > 1 and steps[lastMove] and steps[lastMove].kind == "still" do
@@ -262,7 +260,7 @@ return function(ctx)
 		end
 	end
 
-	-- If the flight took as long as it takes to fly all of the route and not to a taxi node on the way, which is all there is to tell where it landed when the game gives no positions.
+	-- If the flight took as long as the whole route: all that tells where it landed without positions.
 	---@return boolean
 	function Flight:tookTheWholeRoute()
 		local info = self:replay()
@@ -287,7 +285,7 @@ return function(ctx)
 		local points = r.points or {}
 		local track = self.track
 		local count = #track
-		-- asking to land early ends the flight at the next taxi node, which on the last hop is the destination, so we go by where the flight ended
+		-- asking to land early ends the flight at the next taxi node, on the last hop the destination
 		local early = r.early and format("asked to land early %.0f sec into the flight", r.early - self.start) or nil
 		local destination = self.data.points[points[#points] or 0]
 		if count < 2 then
@@ -301,7 +299,7 @@ return function(ctx)
 				self.warnings[#self.warnings + 1] = early .. " but it was on the last hop so the flight still went to the destination"
 			end
 		elseif early then
-			-- without positions the time it took says if we landed at the destination or at a taxi node before it
+			-- without positions the time tells if we landed at the destination or before it
 			if self.noPosition and self:tookTheWholeRoute() then
 				self.warnings[#self.warnings + 1] = early .. " but the flight took as long as all of the route, so it still went to the destination"
 			else
@@ -311,8 +309,8 @@ return function(ctx)
 		if self.noPosition and not self.incomplete then
 			self.warnings[#self.warnings + 1] = "the game gave no positions (an instance), so only the time and the speed are used, and that the flight went all the way to the destination can not be checked"
 		end
-		-- a flight the game lost (a failed teleport or map load leaves us stuck while the taxi still goes on) does not tell how long the route takes
-		-- standing still at the very end is the wait for the server that `buildTimes` leaves out, so only what was followed by moving on counts
+		-- a flight the game lost (stuck while the taxi goes on) does not tell how long the route takes
+-- stillness at the very end is the wait `buildTimes` leaves out: only what was followed by moving counts
 		if not self.incomplete and count >= 2 then
 			local still, longest = 0, 0
 			for j = 2, count do
@@ -333,7 +331,7 @@ return function(ctx)
 		for i = 2, count do
 			local seconds = track[i].t - track[i - 1].t
 			gap = max(gap, seconds)
-			-- a loading screen is between two maps, so a hole on the same map is the game not responding, which makes the time the flight took not tell how long the route takes
+			-- loading is between two maps, so a hole on one map is the game not responding
 			if track[i].map == track[i - 1].map and not self.noPosition then
 				hang = max(hang, seconds)
 			end
@@ -356,7 +354,7 @@ return function(ctx)
 		return self.actual - self.estimate
 	end
 
-	-- splits the error up by what caused it, each in seconds the flight took longer (positive) or shorter (negative) than estimated, as a list of { name, seconds }
+	-- splits the error by cause, signed like `error`
 	---@return { [1]: string, [2]: number }[]? parts The cause and the seconds it adds.
 	function Flight:errorSplit()
 		local r = self.record
@@ -379,7 +377,7 @@ return function(ctx)
 		return split
 	end
 
-	-- What the simulation estimates for the flight with the sim file as it is now (the estimate of the record is what the addon gave when it was flown).
+	-- The estimate with the sim file as it is now, not what the addon gave when it was flown.
 	---@return TaxiTimerLib-1.0_FlightInfo?
 	function Flight:replay()
 		local geometry = self:geometry()
@@ -389,7 +387,7 @@ return function(ctx)
 		return self.lib.GetFlightInfoFromGeometry(geometry, self.record.area, self.record.speedModifier)
 	end
 
-	-- seconds the flight took longer (positive) or shorter (negative) than the simulation gives now, the time spent loading another map is left out
+	-- like `error` against the simulation now, without the time spent loading another map
 	---@return number?
 	function Flight:errorNow()
 		local info = self:replay()
@@ -399,7 +397,7 @@ return function(ctx)
 		return self.actual - self.jumpTime - info.duration
 	end
 
-	-- when we first passed a point after `after` seconds, going by the samples of the flight
+	-- when we first passed a point after `after` seconds
 	---@param point TaxiDataPoint|TaxiTimerLib-1.0_TaxiPathNode
 	---@param after number
 	---@return number? seconds
@@ -426,7 +424,7 @@ return function(ctx)
 		end
 	end
 
-	-- when the flight was closest to a point, going by the samples of the flight, and how far from it, for a point it flew by without coming as near as `near`
+	-- when the flight was closest to a point and how far, for one it did not come within `near` of
 	---@param point TaxiDataPoint|TaxiTimerLib-1.0_TaxiPathNode
 	---@return number? seconds After the click.
 	---@return number? yards
@@ -446,7 +444,7 @@ return function(ctx)
 		return bestAt, best
 	end
 
-	-- Where the flight lands at the taxi node of the route that is the `k`th, which is where the path arriving at it ends (the point the bar shows it at is earlier where the flight cuts the corner to fly past it).
+	-- Where the flight lands at the `k`th taxi node: the end of the path arriving, past where the bar shows it.
 	---@param info TaxiTimerLib-1.0_FlightInfo
 	---@param k number
 	---@return TaxiDataPoint? point
@@ -461,9 +459,9 @@ return function(ctx)
 		return ids and self.data.points[ids[#ids]] or nil
 	end
 
-	-- A flight that landed at a taxi node of its route that is not the last is a flight of the route up to that taxi node, which is all that is known of it. That is the record of such a flight, as if the route ended there, so it can be looked at like the others.
-	-- It is known by asking to land early, or, when that was not written down, by having ended on the spot where the flight lands at a taxi node.
-	---@return FlightRecord? record `nil` if the flight did not land at a taxi node before the destination, or it can not be told where it landed.
+	-- The record of a flight that landed before its last taxi node, as if the route ended there.
+-- Known by asking to land early or, where that was not written down, by ending on a landing spot.
+	---@return FlightRecord? record `nil` if it did not land before the destination, or it can not be told.
 	---@return number? node The place of the taxi node in the route.
 	function Flight:landedEarlyRecord()
 		local r = self.record
@@ -486,7 +484,7 @@ return function(ctx)
 				end
 			end
 		end
-		-- the last taxi node is the destination, which is what the flight is without asking to land early
+		-- the last taxi node is the destination: the flight as it is
 		if not nearest or nearest >= #info.nodes then
 			return nil
 		end
@@ -531,11 +529,11 @@ return function(ctx)
 	---@field index number The place of the taxi node in the route.
 	---@field node number
 	---@field simulated number Seconds after take off the simulation gives.
-	---@field seconds number Seconds after take off the flight was closest to the point of the simulation, less `simulated`.
-	---@field yards number How far the flight was from that point at its closest.
+	---@field seconds number Seconds after take off the flight was closest to the simulated point, less `simulated`.
+	---@field yards number Yards from that point at its closest.
 
-	-- Where the flight was at each taxi node it passed without landing, with the simulation as it is (or what the estimate `info` of the flight with other tables is).
-	-- A flight that has no positions, was not whole, or went through a loading screen has none, as there is nothing to tell where it was when.
+	-- Where the flight was at each taxi node it passed, with the simulation as it is or the estimate `info`.
+-- None without positions, for a flight that was not whole, or through a loading screen.
 	---@param info? TaxiTimerLib-1.0_FlightInfo
 	---@return FlightCheckpointFit[]
 	function Flight:checkpointFits(info)
@@ -558,10 +556,10 @@ return function(ctx)
 		return fits
 	end
 
-	-- the last point we flew of the path arriving at a taxi node and the first point we flew of the path leaving it, going by the samples of the flight
-	---@param arriving number The id of the path.
-	---@param leaving number The id of the path.
-	---@param until_? number Seconds after the click that the last point of the path arriving that is flown has to be passed by, where the flight left the track of one that landed at the taxi node.
+	-- the last point flown of the path arriving and the first of the path leaving, going by the samples
+	---@param arriving number
+	---@param leaving number
+	---@param until_? number Seconds after the click the last arriving point must be passed by: where the flight left a lander's track.
 	---@return number? last
 	---@return number? first
 	---@return boolean? whole If all of the two paths was flown at the taxi node.
@@ -571,9 +569,8 @@ return function(ctx)
 		if not arrivingPoints or not leavingPoints then
 			return
 		end
-		-- the points of the path arriving are passed one after the other until the first one we did not pass
-		-- a flight that was loading another map was not seen at the points it passed then, so those do not end it
-		-- a flight that cut the corner onto the path can pass one of its first points on the way: the most points in a row are the ones it flew
+		-- arriving points are passed in order until one is not; points unseen while loading another map do not end it
+-- cutting the corner can pass one of the first points on the way: the longest run is what was flown
 		local last, t = nil, -INF
 		local run, missed = 0, 0
 		local most, mostLast, mostT = 0, nil, t ---@type number, number?, number
@@ -681,7 +678,7 @@ return function(ctx)
 		end
 	end
 
-	-- What makes the flight differ from what the simulation gives now, as lines to show: the distance, how the taxi nodes were flown past, the speed of the paths and the time spent loading.
+	-- What makes the flight differ from the simulation now, as lines to show.
 	---@param seconds number The seconds a cause must add or take away to be shown.
 	---@return string[]
 	function Flight:whyOff(seconds)
@@ -741,7 +738,7 @@ return function(ctx)
 	---@param speed number
 	---@return number
 	function Flight:simSpeed(speed)
-		-- what makes the flight path mount fly faster (like Frequent Flier) is not part of the speeds of the sim file
+		-- speed bonuses of the flight path mount are not in the speeds of the sim file
 		return speed / self.lib.TAXI_SPEED_SCALE / (self.record.speedModifier or 1)
 	end
 
@@ -761,7 +758,7 @@ return function(ctx)
 		return rounded
 	end
 
-	-- Finds the taxi maps the flights fly speeds between the ones to the nearest 5 on, for `roundSpeed`.
+	-- Finds the taxi maps flown at speeds between the multiples of 5, for `roundSpeed`.
 	---@param flights FlightAnalysis[]
 	function Flight.findFineSpeeds(flights)
 		local all, fine = {}, {} ---@type table<TaxiData, table<number, number>>, table<TaxiData, table<number, number>>
@@ -837,7 +834,6 @@ return function(ctx)
 		return text
 	end
 
-	-- the geometry the simulation gives the flight and what was seen of the paths, and the details of the flight to show
 	local folder = ctx.dir .. "/src/analysis/flight/"
 	dofile(folder .. "observe.lua")(ctx, Flight)
 	dofile(folder .. "report.lua")(ctx, Flight)

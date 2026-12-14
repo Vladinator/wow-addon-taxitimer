@@ -1,4 +1,4 @@
--- Runs the library of the addon with the taxi data of a game, to see where the flights reach the taxi nodes and where they land at them.
+-- The library with the taxi data of a game: where flights reach and land at taxi nodes.
 local ROOT = (TAXITIMER_ROOT or ".") .. "/"
 
 local failures = 0
@@ -16,7 +16,7 @@ local function checkpointsOf(route)
   return assert(info), lib.GetFlightCheckpoints(info)
 end
 
--- Stormwind to Thelsamar past Ironforge: the flight cuts the corner, so landing at Ironforge is later than where the bar shows it
+-- Stormwind to Thelsamar past Ironforge cuts the corner: landing at Ironforge is later than its notch
 do
   local info, checkpoints = checkpointsOf({ 2, 6, 8 })
   check(#checkpoints == 3, "there is a checkpoint for each taxi node")
@@ -32,7 +32,7 @@ do
   check(#checkpoints == 3 and checkpoints[2].landTime >= checkpoints[2].time, "landing is never before the taxi node on the bar")
 end
 
--- a stop that was seen to still land after the point the bar shows the taxi node at moves the taxi node later, never past landing there, and the flight takes as long
+-- a stop seen to still land after the node's point moves the node later, never past landing
 do
   local sim = lib.Sim
   local before = checkpointsOf({ 74, 6, 7 })
@@ -52,7 +52,7 @@ do
   sim.NODE_STOP_OFFSETS = keep
 end
 
--- the yards left go by the yards seen from above, each stretch by how much it climbs or dives
+-- the yards left go by the yards seen from above, per stretch
 do
   local info = checkpointsOf({ 74, 6, 7 })
   check(math.abs(lib.GetFlightDistanceLeft(info, 0) - info.distance) < 0.01, "nothing flown leaves all of the flight")
@@ -75,7 +75,7 @@ do
   check(math.abs(lib.GetFlightDistanceLeft(dive, 160) - 50) < 0.01, "and the stretch after it goes on from there")
 end
 
--- taking off and landing on a path with its own speeds for it comes before the speeds the path sets
+-- a path's own take-off and landing speeds come before the speeds the path sets
 do
   local sim = lib.Sim
   local path = checkpointsOf({ 2, 12 }).points[1].pathId
@@ -91,7 +91,7 @@ do
   sim.PATH_SPEEDS[path], sim.PATH_RAMPS[path] = keepSpeeds, keepRamps
 end
 
--- a flight that flies on from a path with a share flies the rest at that share of the speeds, one that ends on it is not changed
+-- flying on from a path with a share flies the rest at that share; ending on it changes nothing
 do
   local sim = lib.Sim
   local info = checkpointsOf({ 2, 6, 8 })
@@ -108,7 +108,7 @@ do
   sim.PATH_SHARES[first] = nil
 end
 
--- two maps that share their positions are flown between, a map change far apart and a teleport are not
+-- maps sharing positions are flown between; a far map change and a teleport are not
 do
   local here = { map = 2454, x = -1453, y = 3845, z = 392, flags = 8 }
   check(lib.FliesBetween(here, { map = 2444, x = -1432, y = 3868, z = 396 }), "a point on another map a few yards on is flown to")
@@ -116,7 +116,7 @@ do
   check(not lib.FliesBetween({ map = 2454, x = -1453, y = 3845, z = 392, flags = 1 }, { map = 2454, x = -1432, y = 3868, z = 396 }), "nor is the point after a teleport")
 end
 
--- a taxi node with a join is flown past as the join says: no point of it is skipped for being near the taxi node
+-- a join is flown as it says: no point is skipped for being near the taxi node
 do
   local sim = lib.Sim
   local arriving, leaving = #checkpointsOf({ 2, 6 }).points, #checkpointsOf({ 6, 8 }).points
@@ -128,7 +128,7 @@ do
   sim.NODE_JOINS[6] = keep
 end
 
--- every corner and stop of the sim files is at points its paths have: a path that lost points in another build of the game would leave one past its end
+-- every corner and stop of the sim files is at points its paths have (builds can drop points)
 for _, game in ipairs({ "mainline", "classic", "forever", "vanilla" }) do
   local of = assert(shim.library(ROOT, game))
   local function points(from, to)

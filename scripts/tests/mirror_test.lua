@@ -1,4 +1,4 @@
--- Runs the code that writes what was written to the sim file of a game into the sim files of the other games, with taxi data of two small games, to see that it is only done where the paths have the same points.
+-- Mirroring sim changes to the other games: only where the paths have the same points.
 local ROOT = (TAXITIMER_ROOT or ".") .. "/"
 
 local failures = 0
@@ -10,7 +10,7 @@ local shim = { readfile = function() return "stand-in" end }
 local util = dofile(ROOT .. "scripts/src/shared/util.lua")
 local ctx = { shim = shim, util = util }
 
--- taxi data with paths from taxi node 1 to 2 and from 2 to 3, `leaving` is where the path from 2 to 3 goes to
+-- paths from taxi node 1 to 2 and 2 to 3; `leaving` is where the path from 2 to 3 goes
 local function game(client, leaving, sim)
   return {
     client = client,
@@ -61,7 +61,7 @@ do
   check(count == 0, "what the other game has the same is not written again")
 end
 
--- the other game has another one that no flight of it flew: it is made the same
+-- the other game has another one no flight of it flew: it is made the same
 do
   local sim = { NODE_JOINS = { [2] = { [1] = { [3] = { 5, 5 } } } }, NODE_STOPS = {} }
   local count = run(game("forever", 20), { vanilla = game("vanilla", 20, sim) })

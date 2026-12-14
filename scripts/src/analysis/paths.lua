@@ -1,10 +1,9 @@
--- The paths that leave the taxi nodes whose name has some text in it, for `--paths=TEXT`, to pick the flights to fly or to look up the id of a node or a path without opening the data files.
+-- The paths leaving the taxi nodes whose name has some text in it, for `--paths=TEXT`.
 
 ---@return fun(analyses: FlightAnalysis[], patterns: string[])
 return function()
 	local format = string.format
 
-	-- how many flights flew a path, as one of the hops of their route
 	---@param analyses FlightAnalysis[]
 	---@param client string
 	---@return table<number, number> flown By path id.

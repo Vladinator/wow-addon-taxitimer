@@ -1,4 +1,4 @@
--- Runs the guard of the analyzer on made up flights, to see that a flight that started away from its recorded route is left out.
+-- The analyzer's guard: a flight that started away from its recorded route is left out.
 local ROOT = (TAXITIMER_ROOT or ".") .. "/"
 
 local failures = 0

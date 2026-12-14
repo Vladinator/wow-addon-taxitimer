@@ -1,4 +1,4 @@
--- Runs the code that keeps the recorded flights on flights made up for it: new ones are added in the order they were flown, the ones that are kept already are not added again, and nothing that was kept is lost.
+-- Keeping recorded flights: new ones added in flight order, none added twice, none lost.
 local ROOT = (TAXITIMER_ROOT or ".") .. "/"
 
 local failures = 0
@@ -21,7 +21,7 @@ local function flight(time, route, landed)
   return { version = 1, time = time, route = route, landed = landed, area = 1, samples = { { 0, 1.5, -2.25, 0 }, { 1, 3, 4, 0 } }, name = "it's \"a\" flight" }
 end
 
--- what the file has, as the saved variables it is shaped like
+-- what the file has
 local function kept(path)
   return assert(shim.savedvariables(path)).TaxiTimerDB.flights
 end
@@ -38,7 +38,7 @@ do
   check(flights[2].samples[1][3] == -2.25 and flights[2].name == "it's \"a\" flight" and flights[2].route[2] == 2, "with what was recorded of them")
 end
 
--- a flight that is kept is not added again, one that does not say when it was flown is not kept, and the flights that were kept stay
+-- a kept flight is not added again, one without a time is not kept
 do
   local all, added, loose = archive.merge(path, { flight(100, { 1, 2 }, 30), flight(75, { 3, 4 }, 10), { version = 1, route = { 5, 6 } }, flight(100, { 1, 2 }, 31) })
   check(added == 2 and loose == 1, "the two new flights are added, the one that is kept is not and the one without a time is not")

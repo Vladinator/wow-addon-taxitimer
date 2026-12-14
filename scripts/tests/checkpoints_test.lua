@@ -1,4 +1,4 @@
--- Runs the checkpoints of the library over the route of every recorded flight, and checks that no two taxi nodes of a route end up at the same place on the bar (the short paths between the taxi nodes of a small place like the labyrinth did that once, which left a taxi node without a notch and a stop that was asked for there without a place on the bar).
+-- Checkpoints of every recorded route: no two taxi nodes of a route share a place on the bar.
 local ROOT = (TAXITIMER_ROOT or ".") .. "/"
 
 local failures = 0

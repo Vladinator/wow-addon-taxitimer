@@ -1,9 +1,9 @@
--- When the game changes how a route or a taxi map is flown, the flights from before the change no longer say how it is flown now.
--- The flights of the builds of the game are compared, and the older ones are left out where the newest ones differ, so the sim file follows the game as it is now.
+-- When the game changes how a route or a taxi map is flown, older flights no longer say how it is flown.
+-- The older builds are left out where the newest flights differ.
 
-local SECONDS = 3 -- seconds the flights of a route must differ between two builds of the game for the older ones to be left out
-local MAP_FLIGHTS = 8 -- flights on the newest build a taxi map needs before its speed is compared to the older builds (a few flights can all be from the nodes or paths of a taxi map that fly at another speed than the rest)
-local MAP_SHARE = 0.6 -- how much of the time the newest flights must be flown at a speed for it to be the speed of the taxi map now
+local SECONDS = 3 -- seconds a route must differ between two builds for the older flights to be left out
+local MAP_FLIGHTS = 8 -- newest-build flights a taxi map needs before its speed is compared (a few can all be off-speed paths)
+local MAP_SHARE = 0.6 -- share of the time of the newest flights at a speed for it to be the speed of the taxi map
 
 ---@param ctx AnalysisContext
 ---@return fun(list: FlightAnalysis[]): string[]
@@ -11,7 +11,7 @@ return function(ctx)
 	local util = ctx.util
 	local format = string.format
 
-	-- the flights by what is compared (`group`) and the build of the game they were flown on
+	-- the flights by `group` and the build they were flown on
 	---@param list FlightAnalysis[]
 	---@param group fun(a: FlightAnalysis): string?
 	---@return table<string, table<number, FlightAnalysis[]>> groups
@@ -68,7 +68,6 @@ return function(ctx)
 		return best, total > 0 and bestTime / total or 0
 	end
 
-	-- how long a route takes
 	---@param flights FlightAnalysis[]
 	---@return number seconds
 	local function seconds(flights)
@@ -79,7 +78,6 @@ return function(ctx)
 		return util.median(values)
 	end
 
-	-- a taxi map that is mostly flown at another speed than before
 	---@param list FlightAnalysis[]
 	---@param notes string[]
 	local function leaveOutMaps(list, notes)

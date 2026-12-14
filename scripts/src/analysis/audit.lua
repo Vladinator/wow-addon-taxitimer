@@ -1,26 +1,25 @@
--- Finds the entries of a sim file the flights do not give (`--audit`): the tables for single taxi nodes and paths are made again from nothing, and what differs is listed.
--- Each one says what the paths of its flights are off by with and without it, so an entry that was written by hand, or that the analysis no longer makes, shows as one to look into.
+-- Finds the entries of a sim file the flights do not give (`--audit`) by making the node and path tables again.
 
-local HELPS_SECONDS = 0.5 -- seconds the flights of an entry must be closer by, on average, for it to be one they need
-local NODE_SECONDS = 1 -- or seconds the taxi node of the entry is closer to when the flights were there, on the bar
+local HELPS_SECONDS = 0.5 -- seconds its flights must be closer by on average for an entry to be needed
+local NODE_SECONDS = 1 -- or seconds its taxi node is closer on the bar
 local NODE_YARDS = 40 -- or yards it is closer to where they flew
-local AT_ONCE = 6 -- fits that are made again on their own at the same time
-local NOWHERE = package.config:sub(1, 1) == "\\" and "NUL" or "/dev/null" -- where what they print goes: one that waits to be read holds up the ones that are read before it
+local AT_ONCE = 6 -- fits made again on their own at the same time
+local NOWHERE = package.config:sub(1, 1) == "\\" and "NUL" or "/dev/null" -- output sink: an unread pipe holds up the runs read before it
 
--- the tables that are made again, the ones of a taxi map stay as they are
+-- the tables made again; the ones of a taxi map stay
 local TABLES = { "RETRACE_EXCEPTIONS", "NODE_JOINS", "NODE_STOPS", "NODE_STOP_OFFSETS", "NODE_SPEEDS", "PATH_SHARES", "PATH_SPEEDS", "PATH_RAMPS" }
--- the ones with an entry for each way of flying past a taxi node, `[node][from][to]` or `[node][from]` for all of them
+-- keyed `[node][from][to]`, or `[node][from]` for any `to`
 local NESTED = { NODE_JOINS = true, NODE_STOPS = true, NODE_STOP_OFFSETS = true }
 -- the two tables a path has its speeds in
 local PARTNER = { PATH_SPEEDS = "PATH_RAMPS", PATH_RAMPS = "PATH_SPEEDS" }
 
----An entry of a sim file, down to the way of flying past a taxi node for the tables that have one each.
+---An entry of a sim file, down to `[node][from][to]` in the nested tables.
 ---@class AuditEntry
----@field name string The table.
+---@field name string
 ---@field keys number[]
 ---@field value any
 
----An entry that the sim file and the flights have differently, and that flights fly.
+---An entry the sim file and the flights have differently.
 ---@class AuditDiffering
 ---@field entry AuditEntry As the sim file has it, or as the flights give it where the sim file has none.
 ---@field gives? AuditEntry As the flights give it.
@@ -59,7 +58,7 @@ return function(ctx)
 		return #parts > 0 and ("{ " .. concat(parts, ", ") .. " }") or "{}"
 	end
 
-	-- the entries of the tables of a simulation, by what they are for
+	-- the entries of the sim tables, keyed by table and keys
 	---@param sim TaxiTimerLib-1.0_Sim
 	---@return table<string, AuditEntry>
 	local function entriesOf(sim)
@@ -91,7 +90,7 @@ return function(ctx)
 		return entries
 	end
 
-	-- sets or takes out an entry in the tables of a simulation, and returns what puts it back
+	-- sets or removes an entry, and returns what puts it back
 	---@param sim TaxiTimerLib-1.0_Sim
 	---@param entry AuditEntry
 	---@param value any
@@ -139,7 +138,7 @@ return function(ctx)
 		return false
 	end
 
-	-- the seconds the paths of the flights are off by in all with the tables the simulation has now, and what a taxi node they pass is off by on the bar
+	-- what the paths of the flights are off by in all, and `node` on the bar
 	---@param lib TaxiTimerLib-1.0
 	---@param flights FlightAnalysis[]
 	---@param node? number
@@ -147,7 +146,7 @@ return function(ctx)
 	---@return number[] each
 	---@return number nodeSeconds
 	---@return number nodeYards
-	---@return number whole What the flights are off by as a whole, in all.
+	---@return number whole The flights as a whole, in all.
 	---@return number[] eachWhole
 	local function offBy(lib, flights, node)
 		local sum, all, each, eachWhole = 0, 0, {}, {} ---@type number, number, number[], number[]
@@ -158,7 +157,7 @@ return function(ctx)
 				nodes[k] = { nodeID = id }
 			end
 			local info = lib.GetFlightInfoFromGeometry(lib.GetFlightGeometry(nodes, nil, nil, a.record.trips), a.record.area, a.record.speedModifier)
-			-- path by path and as a whole: a flight that is off on one path says nothing of an entry for another, and where a path ends is not seen as well as how long the flight took
+			-- by path and as a whole: a path says nothing of an entry for another, and path ends are seen less well
 			local whole = info and abs(a.actual - a.jumpTime - info.duration) or 0
 			each[i], eachWhole[i] = a:pathsOff() or whole, whole
 			sum, all = sum + each[i], all + whole
@@ -171,7 +170,7 @@ return function(ctx)
 		return sum, each, nodeSeconds, nodeYards, all, eachWhole
 	end
 
-	-- The paths an entry changes how the simulation flies, as what two entries have in common when they are one fit.
+	-- The paths an entry changes: two entries that share one are one fit.
 	---@param data TaxiData
 	---@param entry AuditEntry
 	---@return number[] paths
@@ -187,7 +186,7 @@ return function(ctx)
 			end
 			return paths
 		end
-		-- flown past: the path arriving and the path leaving, all of the ones leaving where the entry is for any of them
+		-- flown past: the path arriving and the path leaving (all leaving if for any)
 		local node, from, to = keys[1], keys[2], keys[3]
 		for start, ends in pairs(data.paths) do
 			if ends[node] and (not from or from == start) then
@@ -225,7 +224,7 @@ return function(ctx)
 		return format("%s [%s] = %s", entry.name, concat(entry.keys, "]["), show(value))
 	end
 
-	-- a copy of a sim file with the tables that are made again emptied
+	-- a copy of a sim file with `TABLES` emptied
 	---@param simFile string
 	---@return string? path
 	local function emptied(simFile)
@@ -250,12 +249,12 @@ return function(ctx)
 		return path
 	end
 
-	-- the entries the analysis suggested and did not write, by what they are for, with the line that says why
-	---@param output string What the analysis printed.
+	-- the entries the analysis suggested and did not write, with the reason
+	---@param output string
 	---@return table<string, string>
 	local function waiting(output)
 		local held = {} ---@type table<string, string>
-		-- the last time it looked is what is still waiting
+		-- only the last pass is what is still waiting
 		local last = 1
 		for at in output:gmatch("()\nAgain with the changes") do
 			last = tonumber(at) or last
@@ -279,12 +278,11 @@ return function(ctx)
 		return held
 	end
 
-	-- Audits the sim file of one game.
 	---@param client string
 	---@param flights FlightAnalysis[] The flights of the game that compare to their estimate.
 	---@param opts AnalysisOptions
 	---@param scriptPath string
-	---@param brief boolean If only how many entries differ is said, not each of them.
+	---@param brief boolean Only how many entries differ, not each of them.
 	local function auditClient(client, flights, opts, scriptPath, brief)
 		local data = flights[1].data
 		local lib, sim = data.lib, data.lib.Sim
@@ -301,7 +299,7 @@ return function(ctx)
 		local finished = pipe and pipe:close()
 		local made = shim.library(ctx.root, client, { sim = copy })
 		os.remove(copy)
-		-- a copy the analysis did not finish on still loads, with nothing in it: that is not what the flights give
+		-- an unfinished copy still loads, empty: that is not what the flights give
 		if not made or not finished then
 			warn("the analysis of the copy failed:\n%s", output:sub(-2000))
 			return
@@ -309,7 +307,7 @@ return function(ctx)
 		local held = waiting(output)
 		local has, gives = entriesOf(sim), entriesOf(made.Sim)
 
-		-- the flights with the tables as the flights give them, for what they make of all of it together
+		-- the flights with all tables as the flights give them
 		local _, before, _, _, _, wholeBefore = offBy(lib, flights)
 		local kept = {} ---@type table<string, table>
 		for _, name in ipairs(TABLES) do
@@ -345,12 +343,12 @@ return function(ctx)
 						own[#own + 1] = a
 					end
 				end
-				-- with the entry of the sim file, against with what the flights give for it: in the sim file as it is, as that is where the entry is flown
+				-- with the entry of the sim file, then with what the flights give for it
 				local node = shown.name:sub(1, 5) == "NODE_" and shown.name ~= "NODE_SPEEDS" and shown.keys[1] or nil
 				local count = math.max(#own, 1)
 				local with, _, withSeconds, withYards, withWhole = offBy(lib, own, node)
 				local restore = set(sim, shown, other and other.value or nil)
-				-- the speeds of a path and its speeds of taking off and landing are one thing in two tables, so both are what the flights give
+				-- PATH_SPEEDS and PATH_RAMPS are one thing in two tables: both are set
 				local partner = PARTNER[shown.name]
 				local both = partner and gives[partner .. " " .. shown.keys[1]]
 				local restoreBoth = partner and set(sim, { name = partner, keys = shown.keys }, both and both.value or nil)
@@ -359,8 +357,7 @@ return function(ctx)
 					restoreBoth()
 				end
 				restore()
-				-- how much closer the flights are with the entry of the sim file: in how long they take, and in where the bar has the taxi node
-				-- the paths and the whole have to agree for the seconds to say anything
+-- the paths and the whole have to agree for the seconds to say anything
 				local byPaths, byWhole = (without - with) / count, (withoutWhole - withWhole) / count
 				local closer = (byPaths > 0) == (byWhole > 0) and (abs(byPaths) < abs(byWhole) and byPaths or byWhole) or 0
 				local seconds, yards = (withoutSeconds - withSeconds) / count, (withoutYards - withYards) / count
@@ -397,8 +394,8 @@ return function(ctx)
 			end
 		end
 
-		-- Fit by fit: the entries that differ and change the same paths are one way of flying them, so they are put in as the flights give them together.
-		-- Two fits that fly the flights the same are the same thing written differently, and nothing to look into.
+		-- Fit by fit: differing entries that change the same paths are one way of flying them, set together.
+-- Two fits that fly the flights the same are the same thing written differently.
 		local fits = {} ---@type AuditDiffering[][]
 		local fitOf = {} ---@type table<number, AuditDiffering[]> By path.
 		for _, d in ipairs(differing) do
@@ -456,7 +453,7 @@ return function(ctx)
 			for i = #restores, 1, -1 do
 				restores[i]()
 			end
-			-- a flight is closer one way if its paths or the flight as a whole are, and the other is not closer the other way
+			-- closer one way if the paths or the whole are, and the other is not closer the other way
 			local file, flown, unclear = 0, 0, 0
 			local whole, wholeWas = 0, 0
 			for i = 1, #own do
@@ -482,8 +479,8 @@ return function(ctx)
 			judged[#judged + 1] = { fit = fit, verdict = verdict, text = text }
 		end
 
-		-- Everything made again at once can come out another way than one fit made again with the rest in place, which is what a new recording meets.
-		-- So each fit that differs is taken out of a copy of the sim file on its own, and is nothing to look into where the flights are as close with what is made of that.
+		-- Remaking all at once can differ from remaking one fit with the rest in place (what a new recording meets),
+-- so each differing fit is taken out of a copy on its own.
 		local runs = {} ---@type table<AuditJudged, { copy: string, pipe: iofile }>
 		---@param j AuditJudged
 		local function start(j)
@@ -514,9 +511,9 @@ return function(ctx)
 				end
 			end
 		end
-		local failed = 0 -- the ones the analysis did not finish on, which says nothing about them
+		local failed = 0 -- unfinished runs say nothing
 		for at, j in ipairs(judged) do
-			-- some are started before the first of them is waited for, so they run at the same time
+			-- started in batches before the first is waited for, so they run at the same time
 			if not brief and at % AT_ONCE == 1 then
 				for k = at, math.min(at + AT_ONCE - 1, #judged) do
 					start(judged[k])

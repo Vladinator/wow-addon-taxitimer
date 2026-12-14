@@ -5,9 +5,9 @@
 ---@field start number Seconds since we took off.
 ---@field duration number
 ---@field speed number -1 if we jumped, 0 if we stood still.
----@field first number The first point of the record it was flown from.
+---@field first number The first point of the record.
 ---@field last number
----@field weighted number The yards per second flown, added up over the seconds.
+---@field weighted number Yards per second summed over the seconds.
 
 ---@param ctx AnalysisContext
 ---@param class FlightAnalysis
@@ -61,7 +61,7 @@ return function(ctx, class)
 		end
 	end
 
-	-- how far from the points and the taxi nodes of the route the flight started and ended
+	-- yards from the points and taxi nodes of the route at the start and end
 	---@param self FlightAnalysis
 	---@return string[] text
 	local function endsOfTheRoute(self)
@@ -120,7 +120,7 @@ return function(ctx, class)
 	-- the points the estimate was made from that were not flown
 	---@param self FlightAnalysis
 	---@param add FlightReportAdd
-	---@return table<number, boolean> used The points the estimate was made from.
+	---@return table<number, boolean> used
 	local function reportPointsNotFlown(self, add)
 		local d = self.data
 		local points = self.record.points or {}
@@ -144,7 +144,7 @@ return function(ctx, class)
 		return used
 	end
 
-	-- the points of the paths of the route that the estimate skipped, and were flown
+	-- points of the route the estimate skipped that were flown
 	---@param self FlightAnalysis
 	---@param add FlightReportAdd
 	---@param used table<number, boolean>
@@ -176,7 +176,6 @@ return function(ctx, class)
 		end
 	end
 
-	-- the stretches of the flight that were flown at the same speed
 	---@param self FlightAnalysis
 	---@return FlightStretch[]
 	local function stretchesOf(self)
@@ -225,7 +224,7 @@ return function(ctx, class)
 			local info = perPath[path]
 			add(format("    path %s: %.1f sec, %.0f yd seen from above, %.2f yd/sec on average (%.2f to %.2f)", path ~= 0 and tostring(path) or "?", info.time, info.yards, info.time > 0 and info.weighted / info.time or 0, info.min, info.max))
 		end
-		-- where the time goes against the simulation as it is now, which is what a change is judged by
+		-- time against the simulation, what a change is judged by
 		local legs, rest = self:legs()
 		for _, leg in ipairs(legs or {}) do
 			if leg.seen > 0 then
@@ -277,7 +276,7 @@ return function(ctx, class)
 				stills[#stills + 1] = stretch
 			end
 		end
-		-- the points that are stops, and how long we stood still at each (going by the stop nearest to where we stood still)
+		-- by the stop nearest to where we stood still
 		local stops, stopOrder = {}, {}
 		for i, id in ipairs(points) do
 			local p = d.points[id]

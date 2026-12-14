@@ -1,8 +1,8 @@
 -- The flights that asked to land early, for `--early`.
--- Asking to land at the next taxi node ends the flight there, so what the game does is in the flights: when it was asked, where the flight landed, how long it went on for, and the path it took to get there (the samples after it was asked). Those are the flights to fly to see where the point of no return is at a taxi node that is flown past, as only the game tells it.
+-- Only the game tells where the point of no return is at a taxi node flown past.
 
 local MAX_LISTED = 60
-local APART_SECONDS = 1 -- seconds a flight that asked can take longer or shorter than one that did not, which is what the samples of a flight can tell
+local APART_SECONDS = 1 -- seconds a flight that asked can differ from one that did not: what the samples can tell
 
 ---@return fun(analyses: FlightAnalysis[])
 return function()
@@ -14,7 +14,7 @@ return function()
 		print(format(text, ...))
 	end
 
-	-- the taxi node of the route the flight ended nearest to, going by the points the simulation reaches them at
+	-- the taxi node of the route the flight ended nearest to
 	---@param a FlightAnalysis
 	---@param info TaxiTimerLib-1.0_FlightInfo
 	---@return number? index The place of the taxi node in the route.
@@ -35,7 +35,8 @@ return function()
 		return best, bestYards
 	end
 
-	-- how far the player was from the rest of the path arriving at the taxi node (what was left out to cut the corner, the way back onto the path a stop turns the flight by) when the stop was asked for
+	-- yards from the player to the rest of the path arriving when the stop was asked for
+-- (the part cut off the corner, which a stop turns the flight back onto)
 	---@param a FlightAnalysis
 	---@param info TaxiTimerLib-1.0_FlightInfo
 	---@param k number The place of the taxi node in the route.
@@ -65,9 +66,9 @@ return function()
 	---@param analyses FlightAnalysis[]
 	return function(analyses)
 		local rows = {} ---@type string[]
-		-- how long the flights that did not ask took, by game and route: asking is not to change how the flight is flown up to where it lands
+		-- times of the flights that did not ask, by game and route: asking is not to change the flight
 		local unasked = {} ---@type table<string, number[]>
-		-- a flight that landed along its route is there twice, also as the flight of the route up to there: it did not fly its route as one that was not asked does
+		-- a flight that landed along its route is listed twice, neither flown as an unasked one
 		local times = {} ---@type table<number, number>
 		for _, a in ipairs(analyses) do
 			times[a.index] = (times[a.index] or 0) + 1
@@ -94,7 +95,6 @@ return function()
 				local ended = a.end_ - a.start
 				local at = landed and checkpoints[landed]
 				local name = at and (at.name or a.data.nodeName(at.nodeID)) or "?"
-				-- the checkpoints the simulation had passed when it was asked, and the one it is for
 				local passed = 0
 				for k = 2, #checkpoints do
 					if checkpoints[k].time <= asked then

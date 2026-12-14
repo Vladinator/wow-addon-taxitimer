@@ -4,7 +4,6 @@ local MAJOR, MINOR = "TaxiTimerLib-1.0", 2
 local lib, oldMinor = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
 
--- Upgrade the library.
 if oldMinor then
 	lib.DB = nil
 	lib.Sim = nil
@@ -24,13 +23,13 @@ lib.FLAVOR = {
 ---@field public ID 1
 ---@field public FLAGS 2 `TAXINODEFLAGS`
 
--- The bits of the flags of a taxi node, they are made when the db is made as the csv files of each game are not the same.
+-- Flag bits of a taxi node; set when the db is made, the csv files differ per game.
 ---@class TaxiTimerLib-1.0_TaxiNodeFlagsStruct
 ---@field public ALLIANCE number Usable by Alliance.
 ---@field public HORDE number Usable by Horde.
 ---@field public HIDDEN number Hidden from the map, but can be passed through.
----@field public PASS number Hidden from the map as a valid landing destination, but can be passed through.
----@field public TRANSIT number Where a flight goes from one layer of the map to another, which is passed and never landed at.
+---@field public PASS number Not a landing destination on the map, but can be passed through.
+---@field public TRANSIT number Between two layers of the map: passed, never landed at.
 
 ---@class TaxiTimerLib-1.0_TaxiPathStruct
 ---@field public ID 1
@@ -47,22 +46,20 @@ lib.FLAVOR = {
 ---@field public FLAGS 7
 ---@field public DELAY 8
 
--- A row of `lib.DB.taxinodes` where the columns are indexed using `lib.DB.TAXINODES`.
+-- Columns indexed by `lib.DB.TAXINODES`.
 ---@alias TaxiTimerLib-1.0_TaxiNodesRow { [1]: number, [2]: number }
 
--- The rows of `lib.DB.taxinodes` split up into chunks.
 ---@alias TaxiTimerLib-1.0_TaxiNodesRowChunks table<number, TaxiTimerLib-1.0_TaxiNodesRow[]>
 
--- A row of `lib.DB.taxipath` where the columns are indexed using `lib.DB.TAXIPATH`.
+-- Columns indexed by `lib.DB.TAXIPATH`.
 ---@alias TaxiTimerLib-1.0_TaxiPathRow { [1]: number, [2]: number, [3]: number }
 
--- The rows of `lib.DB.taxipath` split up into chunks.
 ---@alias TaxiTimerLib-1.0_TaxiPathRowChunks table<number, TaxiTimerLib-1.0_TaxiPathRow[]>
 
--- A row of `lib.DB.taxipathnode` where the columns are indexed using `lib.DB.TAXIPATHNODE`.
+-- Columns indexed by `lib.DB.TAXIPATHNODE`.
 ---@alias TaxiTimerLib-1.0_TaxiPathNodeRow { [1]: number, [2]: number, [3]: number, [4]: number, [5]: number, [6]: number, [7]: number, [8]: number }
 
--- The rows of `lib.DB.taxipathnode` split up into chunks, sorted by path and in flight order within each path.
+-- Sorted by path, in flight order within each path.
 ---@alias TaxiTimerLib-1.0_TaxiPathNodeRowChunks table<number, TaxiTimerLib-1.0_TaxiPathNodeRow[]>
 
 ---@class TaxiTimerLib-1.0_DB
@@ -78,29 +75,28 @@ lib.FLAVOR = {
 ---@class TaxiTimerLib-1.0_Sim
 
 ---@class TaxiTimerLib-1.0_TaxiAreaRamp
----@field public takeoff number[] The speeds flown from the first points of the flight, one per point.
----@field public landing number[] The speeds flown from the last points before the destination, one per point, the last being the point before the destination.
+---@field public takeoff number[] Speeds from the first points of the flight, one per point.
+---@field public landing number[] Speeds from the last points, one per point, ending at the point before the destination.
 
 ---@class TaxiTimerLib-1.0_PathRamp
----@field public takeoff? number[] The speeds flown from the first points of the path when the flight takes off on it, one per point.
----@field public landing? number[] The speeds flown from the last points before the destination when the flight lands on the path, one per point, the last being the point before the destination.
+---@field public takeoff? number[] The same when the flight takes off on the path.
+---@field public landing? number[] The same when the flight lands on the path.
 
 ---@class TaxiTimerLib-1.0_Point
 ---@field x number
 ---@field y number
 ---@field z number
 
--- A point of a taxi path, made from a row of `lib.DB.taxipathnode`.
+-- Made from a row of `lib.DB.taxipathnode`.
 ---@class TaxiTimerLib-1.0_TaxiPathNode : TaxiTimerLib-1.0_Point
 ---@field public pathId number The path id.
----@field public index number The node index in the path.
+---@field public index number Index in the path.
 ---@field public id number The node id.
----@field public map number The map the point is on.
+---@field public map number
 ---@field public flags number
----@field public delay number The seconds the flight waits at the point if it is flagged as a stop.
+---@field public delay number Seconds the flight waits there, if flagged as a stop.
 
--- A taxi node of a route, which is all the library needs to know of it (the taxi node ids of the route).
--- It is often `TaxiNodeInfo` type if you inspect the table (since it also contains what we need), but we can't guarantee that, especially when running the lib outside of the game.
+-- A taxi node of a route. Often a `TaxiNodeInfo` in the game, but only the id is required.
 ---@alias TaxiTimerLib-1.0_TaxiRouteNode { nodeID: number, name?: string }
 
 
@@ -119,7 +115,7 @@ lib.GameAPI = lib.GameAPI or nil ---@type TaxiTimerLib-1.0_GameAPI
 
 ---@deprecated For internal use only. This loads and updates lib references to the currently loaded database.
 ---@param db TaxiTimerLib-1.0_DB
----@param incomingMinor number The `MINOR` of the files the database is from, the database is left out if it is not the version of this library.
+---@param incomingMinor number `MINOR` of the files it is from; ignored unless this library's.
 function lib.SetDatabase(db, incomingMinor)
 	assert(type(db) == "table" and type(db.TAXINODES) == "table" and type(db.TAXINODEFLAGS) == "table" and type(db.TAXIPATH) == "table" and type(db.TAXIPATHNODE) == "table" and type(db.taxinodes) == "table" and type(db.taxipath) == "table" and type(db.taxipathnode) == "table", 'TaxiTimerLib-1.0 "SetDatabase" expected a database table.')
 	assert(type(incomingMinor) == "number", 'TaxiTimerLib-1.0 "SetDatabase" expected the "MINOR" of the files as the second argument.')
@@ -129,7 +125,7 @@ end
 
 ---@deprecated For internal use only. This loads and updates lib references to the currently loaded simulation.
 ---@param sim TaxiTimerLib-1.0_Sim
----@param incomingMinor number The `MINOR` of the files the simulation is from, the simulation is left out if it is not the version of this library.
+---@param incomingMinor number `MINOR` of the files it is from; ignored unless this library's.
 function lib.SetSimulation(sim, incomingMinor)
 	assert(type(sim) == "table" and type(sim.FLAVOR) == "string", 'TaxiTimerLib-1.0 "SetSimulation" expected a simulation table.')
 	assert(type(incomingMinor) == "number", 'TaxiTimerLib-1.0 "SetSimulation" expected the "MINOR" of the files as the second argument.')
@@ -139,7 +135,7 @@ end
 
 ---@deprecated For internal use only. This loads and updates lib references to the currently loaded Game API.
 ---@param gameAPI TaxiTimerLib-1.0_GameAPI
----@param incomingMinor number The `MINOR` of the files the Game API is from, the Game API is left out if it is not the version of this library.
+---@param incomingMinor number `MINOR` of the files it is from; ignored unless this library's.
 function lib.SetGameAPI(gameAPI, incomingMinor)
 	assert(type(gameAPI) == "table", 'TaxiTimerLib-1.0 "SetGameAPI" expected a table with the game functions.')
 	assert(type(incomingMinor) == "number", 'TaxiTimerLib-1.0 "SetGameAPI" expected the "MINOR" of the files as the second argument.')
@@ -176,7 +172,7 @@ local function IsSamePoint(p0, p1)
 	return p0.x == p1.x and p0.y == p1.y and p0.z == p1.z
 end
 
--- Returns the point mirrored across `p1` from `p2`, used as the missing neighbor at either end of a path.
+-- The point mirrored across `p1` from `p2`: the missing neighbor at either end of a path.
 ---@param p1 TaxiTimerLib-1.0_Point
 ---@param p2 TaxiTimerLib-1.0_Point
 ---@return TaxiTimerLib-1.0_Point
@@ -184,7 +180,7 @@ local function GetMirroredPoint(p1, p2)
 	return { x = 2 * p1.x - p2.x, y = 2 * p1.y - p2.y, z = 2 * p1.z - p2.z }
 end
 
--- Returns the points on the curve from `p1` up to (not including) `p2`. The points `p0` and `p3` are the neighbors that shape the curve.
+-- The curve points from `p1` up to, not including, `p2`; `p0` and `p3` shape the curve.
 ---@param p0 TaxiTimerLib-1.0_Point
 ---@param p1 TaxiTimerLib-1.0_Point
 ---@param p2 TaxiTimerLib-1.0_Point
@@ -196,7 +192,7 @@ local function GetCatmullPoints(p0, p1, p2, p3)
 	local t2 = GetT(t1, p1, p2)
 	local t3 = GetT(t2, p2, p3)
 
-	-- two neighbors sharing the same position would divide by zero below
+	-- neighbors at the same position would divide by zero below
 	if t1 == t0 or t2 == t1 or t3 == t2 then
 		return nil, 0
 	end
@@ -210,7 +206,7 @@ local function GetCatmullPoints(p0, p1, p2, p3)
 	local t2mt0 = t2 - t0
 	local t3mt1 = t3 - t1
 
-	-- the last point (p2) is left out as it is the first point of the next curve
+	-- p2 is left out: it is the first point of the next curve
 	for i = 0, C_AMOUNT_OF_POINTS - 2 do
 		local t = t1 + t2mt1 * i / (C_AMOUNT_OF_POINTS - 1)
 		local t1mt = t1 - t
@@ -249,15 +245,15 @@ function lib.GetDistance(p0, p1)
 end
 
 ---@param path TaxiTimerLib-1.0_Point[]
----@param ignoreHeight? boolean `true` to measure the distance as seen from above (the height of the points is ignored)
----@return number yards, number[] intervals The yards flown between each point and the next, `intervals[i]` is from `path[i]` to `path[i + 1]`.
+---@param ignoreHeight? boolean `true` to measure as seen from above.
+---@return number yards, number[] intervals `intervals[i]` is the yards from `path[i]` to `path[i + 1]`.
 function lib.CatmullDistance(path, ignoreHeight)
 	local intervals = {} ---@type number[]
 	local numPoints = 0
 	local points = {} ---@type TaxiTimerLib-1.0_Point[]
 	local origins = {} ---@type number[] the index in `path` of each of the `points`
 
-	-- a point sharing the position of the point before it adds no distance and would break the curve math
+	-- a point at the position of the one before adds no distance and would break the curve math
 	for i = 1, #path do
 		local point = path[i]
 
@@ -304,11 +300,10 @@ function lib.CatmullDistance(path, ignoreHeight)
 end
 
 -- Returns the points of the curve through `path`, and where each point of the path is among them.
--- A point sharing the position of the point before it is where that point is.
 ---@param path TaxiTimerLib-1.0_Point[]
 ---@param ignoreHeight? boolean `true` to leave out the height of the points
 ---@return TaxiTimerLib-1.0_Point[] curve
----@return number[] starts `starts[i]` is the index in `curve` of `path[i]`. What is flown from `path[i]` to `path[i + 1]` are the points from `starts[i]` up to `starts[i + 1]`.
+---@return number[] starts `starts[i]` is the index in `curve` of `path[i]`.
 function lib.CatmullPath(path, ignoreHeight)
 	local curve = {} ---@type TaxiTimerLib-1.0_Point[]
 	local starts = {} ---@type number[]
@@ -371,21 +366,21 @@ end
 -- MARK: Flight pathing
 --
 
--- The speeds that come with the `sim_` file of the game are the round numbers the game appears to use, what is flown is slightly faster (40 is flown at 40.33).
+-- `sim_` speeds are the round numbers the game appears to use; what is flown is slightly faster (40 is 40.33).
 local TAXI_SPEED_SCALE = (40 + 1/3) / 40
 
--- The speeds that come with the `sim_` file of the game are the round numbers the game appears to use, what is flown is slightly faster (40 is flown at 40.33).
+-- `sim_` speeds are the round numbers the game appears to use; what is flown is slightly faster (40 is 40.33).
 lib.TAXI_SPEED_SCALE = TAXI_SPEED_SCALE
 
--- The speed of the taxi maps the `sim_` file of the game does not have another speed for.
+-- For taxi maps the `sim_` file has no speed for.
 local TAXI_SPEED_FALLBACK = 30+1/3
 
--- The speed of the taxi maps the `sim_` file of the game does not have another speed for.
+-- For taxi maps the `sim_` file has no speed for.
 lib.TAXI_SPEED_FALLBACK = TAXI_SPEED_FALLBACK
 
 -- Returns the speed the taxi map is flown at.
 ---@param areaID? number
----@param network? number The network the flight goes by in place of the taxi map, see `GetSimNetwork`.
+---@param network? number Used in place of the taxi map, see `GetSimNetwork`.
 ---@return number speed
 function lib.Speed(areaID, network)
 	local speed = network and lib.Sim.NETWORK_SPEEDS[network] or not network and areaID and lib.Sim.AREA_SPEEDS[areaID]
@@ -397,25 +392,25 @@ function lib.Speed(areaID, network)
 	return TAXI_SPEED_FALLBACK
 end
 
-local TAXI_PATH_NODE_FLAG_TELEPORT = 0x1 -- the flight continues at the next point without flying the distance between
-local TAXI_PATH_NODE_FLAG_STOP = 0x2 -- the flight waits at this point for the amount of seconds in the delay field
+local TAXI_PATH_NODE_FLAG_TELEPORT = 0x1 -- the flight jumps to the next point
+local TAXI_PATH_NODE_FLAG_STOP = 0x2 -- the flight waits here for `delay` seconds
 
--- Checks if the single bit `flag` is set in `flags`, without bit operations that not all versions of Lua have.
+-- Bit test without the bit operations not every Lua version has.
 ---@param flags number
 ---@param flag number
 local function HasFlag(flags, flag)
 	return flags % (flag * 2) >= flag
 end
 
-local SHARED_MAP_DISTANCE = 100 -- yards (height included) between two points after each other on different maps for the maps to share their positions there (the points of maps that do not are 500 yards and more apart)
+local SHARED_MAP_DISTANCE = 100 -- yards (with height) between consecutive points on two maps that share positions (else 500+ apart)
 local SHARED_MAP_DISTANCE_SQ = SHARED_MAP_DISTANCE * SHARED_MAP_DISTANCE
-local SKIP_POINT_DISTANCE = 40 -- yards (seen from above) around the edges of a path where its points are skipped as we fly past a taxi node without landing
+local SKIP_POINT_DISTANCE = 40 -- yards (seen from above) around a path's ends skipped when passing a taxi node
 local SKIP_POINT_DISTANCE_SQ = SKIP_POINT_DISTANCE * SKIP_POINT_DISTANCE
 
-local RETRACE_DISTANCE = 100 -- yards (height included) between the points of the path arriving at a taxi node and the path leaving it for the two to run alongside each other
+local RETRACE_DISTANCE = 100 -- yards (with height) between points of the arriving and leaving paths that run alongside
 local RETRACE_DISTANCE_SQ = RETRACE_DISTANCE * RETRACE_DISTANCE
-local RETRACE_REACH = 250 -- yards (seen from above) the stretch must reach away from the taxi node, on the path arriving and the path leaving together
-local RETRACE_POINTS = 4 -- points of each of the two paths that must run alongside the other before that stretch is skipped, fewer are left to the skip distance above
+local RETRACE_REACH = 250 -- yards (seen from above) such a stretch must reach from the taxi node, both paths together
+local RETRACE_POINTS = 4 -- points of each path that must run alongside; fewer are left to the skip distance
 
 local hasLookup = false
 local nodeRows = {} ---@type table<number, TaxiTimerLib-1.0_TaxiNodesRow> `[nodeId] = row`
@@ -424,7 +419,7 @@ local pathRows = {} ---@type table<number, TaxiTimerLib-1.0_TaxiPathNodeRow[]> `
 local pathNodes = {} ---@type table<number, TaxiTimerLib-1.0_TaxiPathNode[]|false>
 local nodeNetworks = {} ---@type table<number, number> `[nodeId] = network`
 
--- the db is only walked once, the first time we need a path
+-- the db is walked once, on first need
 local function BuildLookup()
 	hasLookup = true
 
@@ -522,7 +517,7 @@ function lib.GetTaxiPathNodes(pathId)
 	return nodes or nil
 end
 
--- The path that is flown from one taxi node to the next, the first of them where the game files have more than one.
+-- The path from one taxi node to the next: the first where the game files have several.
 ---@param from number
 ---@param to number
 ---@return number? pathId
@@ -556,9 +551,9 @@ function lib.IsFlightPathValid(from, to)
 	return lib.GetTaxiPathId(from, to) ~= nil
 end
 
-local MAX_BRIDGE_HOPS = 4 -- paths a trip between two taxi nodes can be made of when the game does not tell us the taxi nodes in between
+local MAX_BRIDGE_HOPS = 4 -- most paths in a trip through taxi nodes the game does not give
 local bridges = {} ---@type table<number, table<number, number[]|false>> `[from][to] = taxi nodes` of the trip from one taxi node to the other, including both
-local neighbors = {} ---@type table<number, number[]> The taxi nodes there is a path to from a taxi node, in rising order.
+local neighbors = {} ---@type table<number, number[]> Taxi nodes a path leads to, in rising order.
 
 ---@param nodeId number
 ---@return number[] nodeIds
@@ -579,10 +574,10 @@ local function GetNeighbors(nodeId)
 	return list
 end
 
--- If a trip between two taxi nodes can pass a taxi node that the game did not give as part of the route, going by what the game files say about it (see `TAXINODEFLAGS`): it has to be for the faction of the player and be one that a flight passes.
--- A taxi node that is only there for the ones that pass its condition would have been given, or is not in the game for the player.
+-- If a trip can pass a taxi node the game did not give (see `TAXINODEFLAGS`): passable and of the player's faction.
+-- One behind a condition would have been given, or is not in the game for the player.
 ---@param nodeId number
----@param faction? string The faction of the player, "Alliance" or "Horde".
+---@param faction? string "Alliance" or "Horde".
 ---@return boolean
 local function CanBePassed(nodeId, faction)
 	local row = nodeRows[nodeId]
@@ -599,7 +594,7 @@ local function CanBePassed(nodeId, faction)
 
 	local alliance, horde = HasFlag(flags, nodeFlags.ALLIANCE), HasFlag(flags, nodeFlags.HORDE)
 
-	-- neutral is for both, and one that has neither is undefined, which keeps no faction out
+	-- neutral is for both; neither is undefined and keeps no faction out
 	if alliance == horde then
 		return true
 	end
@@ -607,7 +602,7 @@ local function CanBePassed(nodeId, faction)
 	return faction == "Alliance" and alliance or faction == "Horde" and horde or not faction
 end
 
--- Returns the isolated network the taxi node is in (`taxinetworks` of the db), nothing for the taxi nodes of the rest of a map.
+-- Returns the isolated network of the taxi node (`taxinetworks` of the db), if any.
 ---@param nodeId number
 ---@return number? network
 function lib.GetIsolatedNetwork(nodeId)
@@ -618,8 +613,8 @@ function lib.GetIsolatedNetwork(nodeId)
 	return nodeNetworks[nodeId]
 end
 
--- Returns the isolated network a flight from the taxi node goes by in place of its taxi map: such a network is flown by its own rules (the Great Eagles
--- of the hunters on the Broken Isles), so one that has a speed in `NETWORK_SPEEDS` has its own `NETWORK_RAMPS` and `NETWORK_SPACING` too.
+-- The isolated network a flight goes by in place of its taxi map: one with a speed in `NETWORK_SPEEDS`,
+-- which then has its own `NETWORK_RAMPS` and `NETWORK_SPACING` too.
 ---@param nodeId? number
 ---@return number? network
 local function GetSimNetwork(nodeId)
@@ -628,7 +623,7 @@ local function GetSimNetwork(nodeId)
 	return network and lib.Sim.NETWORK_SPEEDS[network] and network or nil
 end
 
--- If the taxi node is where a flight goes from one layer of the map to another, which is passed and never landed at.
+-- If the taxi node joins two layers of the map: passed, never landed at.
 ---@param nodeId number
 ---@return boolean
 function lib.IsTransitNode(nodeId)
@@ -641,14 +636,13 @@ function lib.IsTransitNode(nodeId)
 	return row ~= nil and HasFlag(row[lib.DB.TAXINODES.FLAGS], lib.DB.TAXINODEFLAGS.TRANSIT)
 end
 
--- Some taxi nodes are never shown on the taxi map, they are only passed on the way (like the tunnels into Zaralek Cavern), so a trip can have taxi nodes in between that the game does not give us.
--- When there is no path between two taxi nodes, this finds the trip with the fewest paths that does it, and only if there is one such trip. Every path of it is one of the paths of the game files.
--- A taxi node the taxi map shows is not passed on a trip, as the game gives the ones it shows (a taxi node that is phased out is not shown, and the trip can pass that).
+-- The game does not give taxi nodes it never shows on the taxi map. With no path between two taxi nodes this finds
+-- the one trip of the fewest paths, never through a shown node (a phased out one is not shown and can be passed).
 ---@param from number
 ---@param to number
----@param shown? table<number, boolean> The ids of the taxi nodes the taxi map shows.
----@param faction? string The faction of the player ("Alliance" or "Horde").
----@return number[]? nodeIds The taxi nodes of the trip in the order they are flown, `from` and `to` included.
+---@param shown? table<number, boolean> Ids of the taxi nodes the taxi map shows.
+---@param faction? string "Alliance" or "Horde".
+---@return number[]? nodeIds In flight order, `from` and `to` included.
 local function GetTaxiBridge(from, to, shown, faction)
 	if not hasLookup then
 		BuildLookup()
@@ -663,7 +657,7 @@ local function GetTaxiBridge(from, to, shown, faction)
 	local previous = { [from] = false } ---@type table<number, number|false>
 	local queue = { from }
 	local depth = { [from] = 0 }
-	local trips = { [from] = 1 } ---@type table<number, number> How many trips with the fewest paths lead to each taxi node.
+	local trips = { [from] = 1 } ---@type table<number, number> Count of shortest trips to each taxi node.
 	local head = 1
 
 	-- breadth first, so the trip found has the fewest paths
@@ -677,7 +671,7 @@ local function GetTaxiBridge(from, to, shown, faction)
 			for i = 1, #list do
 				local nextId = list[i]
 
-				-- the game shows it (so it would have given it), or the game files say it is not part of a trip, so it is not
+				-- not one the game shows (it would have given it) or the game files say is not passed
 				if nextId == to or not (shown and shown[nextId] or not CanBePassed(nextId, faction)) then
 					if depth[nextId] == nil then
 						previous[nextId] = current
@@ -696,7 +690,7 @@ local function GetTaxiBridge(from, to, shown, faction)
 
 	local trip = false ---@type number[]|false
 
-	-- the trip is only used when it is the only way (with the fewest paths) between the two, otherwise we would be guessing which way the game flew
+	-- only the single shortest trip: with more we would be guessing which way the game flew
 	if trips[to] == 1 then
 		trip = {}
 
@@ -722,10 +716,10 @@ local function GetTaxiBridge(from, to, shown, faction)
 	return trip or nil
 end
 
--- Every trip with the fewest paths from one taxi node to another, to show why a trip between two taxi nodes is not found (at most 8 of them).
+-- Returns every shortest trip between two taxi nodes (at most 8), to show why no single trip is found.
 ---@param from number
 ---@param to number
----@return number[][] trips Each is the taxi nodes in the order they are flown, `from` and `to` included. A trip of two is a path between them.
+---@return number[][] trips Each in flight order, `from` and `to` included; a trip of two is a path.
 function lib.GetBridgeCandidates(from, to)
 	if not hasLookup then
 		BuildLookup()
@@ -803,8 +797,8 @@ function lib.IsStopPoint(node)
 	return node.delay > 0 and HasFlag(node.flags, TAXI_PATH_NODE_FLAG_STOP)
 end
 
--- Checks if the flight flies from `previous` to `point`, the two points after each other on its way.
--- It does not from a teleport, nor from one map to another, but for two maps that share their positions where it goes from one to the other (like the Dragon Isles and Zaralek Cavern).
+-- If the flight flies from `previous` to the next point: not from a teleport, and not across maps
+-- unless they share positions there.
 ---@param previous { map: number, x: number, y: number, z: number, flags: number }
 ---@param point { map: number, x: number, y: number, z: number }
 ---@return boolean
@@ -824,7 +818,7 @@ function lib.FliesBetween(previous, point)
 	return dx * dx + dy * dy + dz * dz < SHARED_MAP_DISTANCE_SQ
 end
 
--- Checks if `node` is far enough away from `edge` to be flown when the taxi node at `edge` is passed without landing.
+-- If `node` is far enough from `edge` to be flown when the taxi node there is passed.
 ---@param edge TaxiTimerLib-1.0_TaxiPathNode
 ---@param node TaxiTimerLib-1.0_TaxiPathNode
 local function IsFarFromEdge(edge, node)
@@ -842,7 +836,7 @@ local function IsFarFromEdge(edge, node)
 	return IsTeleport(node) or lib.IsStopPoint(node)
 end
 
--- Checks if `node` is close to any of the points of the path `nodes`, height included.
+-- If `node` is close to any point of `nodes`, height included.
 ---@param node TaxiTimerLib-1.0_TaxiPathNode
 ---@param nodes TaxiTimerLib-1.0_TaxiPathNode[]
 local function IsNearPath(node, nodes)
@@ -867,8 +861,8 @@ local function IsNearPath(node, nodes)
 	return false
 end
 
--- Returns the last point flown of the path arriving at a taxi node and the first point flown of the path leaving it, if the two paths run alongside each other at the node.
--- Where the way out of a taxi node goes back along the way in (like Ironforge between Kharanos and Menethil Harbor) the game does not fly in and back out, it flies from where the paths come together to where they part again.
+-- Returns the last point flown of the arriving path and the first of the leaving one, if they run alongside:
+-- the game then flies from where the paths come together to where they part, not in and back out.
 ---@param arriving TaxiTimerLib-1.0_TaxiPathNode[]
 ---@param leaving TaxiTimerLib-1.0_TaxiPathNode[]
 ---@return number? last, number? first
@@ -890,8 +884,8 @@ local function GetRetrace(arriving, leaving)
 		return
 	end
 
-	-- points circling the taxi node to land or take off are all close to each other without the paths running alongside each other
-	-- so the stretch has to reach away from the node, going by how far out it starts on the two paths together
+	-- points circling the taxi node are close together without the paths running alongside,
+	-- so the stretch must reach away from the node
 	local function GetReach(node, edge)
 		local dx = node.x - edge.x
 		local dy = node.y - edge.y
@@ -903,10 +897,9 @@ local function GetRetrace(arriving, leaving)
 	end
 end
 
--- Joins the paths of a route into the points that are flown.
--- When flying past a taxi node the game doesn't land, it skips the points near where the path arriving at the node ends and where the path leaving the node begins.
+-- Joins the paths of a route into the points flown. Passing a taxi node the game skips the points near it.
 ---@param paths TaxiTimerLib-1.0_TaxiPathNode[][]
----@param nodeIds number[] The taxi node each path ends at, which is where the next path begins.
+---@param nodeIds number[] The taxi node each path ends at.
 ---@param fromIds number[] The taxi node each path begins at.
 ---@return TaxiTimerLib-1.0_TaxiPathNode[] points
 local function JoinTaxiPaths(paths, nodeIds, fromIds)
@@ -919,7 +912,7 @@ local function JoinTaxiPaths(paths, nodeIds, fromIds)
 	local exceptions = lib.Sim.RETRACE_EXCEPTIONS
 
 	for pathIndex = 1, lib.Sim.SKIP_RETRACED and numPaths - 1 or 0 do
-		-- the game flies into some taxi nodes and back out whole, however much the two paths run alongside each other
+		-- some taxi nodes are flown into and back out whole
 		local last, first
 		if not exceptions[nodeIds[pathIndex]] then
 			last, first = GetRetrace(paths[pathIndex], paths[pathIndex + 1])
@@ -931,7 +924,7 @@ local function JoinTaxiPaths(paths, nodeIds, fromIds)
 		end
 	end
 
-	-- the joins that were seen to be flown another way than the rules above give, which are flown as they were seen: no point is skipped for being near the taxi node
+	-- joins seen to be flown another way are flown as seen: no point is skipped for being near the node
 	local nodeJoins = lib.Sim.NODE_JOINS
 	local seenFirst = {} ---@type table<number, boolean> `[pathIndex]` if the first point of the path that is flown is one that was seen
 	local seenLast = {} ---@type table<number, boolean> `[pathIndex]` if the last point of the path that is flown is one that was seen
@@ -971,7 +964,7 @@ local function JoinTaxiPaths(paths, nodeIds, fromIds)
 					points[numPoints] = node
 				end
 			else
-				-- still too close to where the previous path ended so that point is skipped as well
+				-- still too close to where the previous path ended: that point is skipped too
 				points[numPoints] = nil
 				numPoints = numPoints - 1
 			end
@@ -981,7 +974,7 @@ local function JoinTaxiPaths(paths, nodeIds, fromIds)
 	return points
 end
 
--- Returns the speed a path is flown at from the given point, if the path has its own speeds.
+-- The path's own speed from the given point, if it has any.
 ---@param point TaxiTimerLib-1.0_TaxiPathNode
 ---@return number? speed
 local function GetPathSpeed(point)
@@ -991,7 +984,7 @@ local function GetPathSpeed(point)
 		return
 	end
 
-	-- the speed last set at or before the point, as the points before it can have been skipped
+	-- the speed last set at or before the point: earlier points can have been skipped
 	for i = point.index, 1, -1 do
 		local speed = speeds[i]
 
@@ -1001,7 +994,7 @@ local function GetPathSpeed(point)
 	end
 end
 
--- Returns what the speeds of each path of a flight are multiplied by: the rest of the flight is slower or faster once it has flown on from a path in `PATH_SHARES`.
+-- Returns the multiplier on each path's speeds: the rest of a flight changes speed after a path in `PATH_SHARES`.
 ---@param points TaxiTimerLib-1.0_TaxiPathNode[]
 ---@return table<number, number> shares By path.
 function lib.GetPathShares(points)
@@ -1025,8 +1018,8 @@ end
 ---@param points TaxiTimerLib-1.0_TaxiPathNode[]
 ---@param areaID? number
 ---@param network? number
----@return (number|false)[] speeds, boolean isDynamic `true` if the speed changes during the flight. The speed is `false` for the points that leave it to the taxi map.
----@return number[] shares What the speed from each of the points is multiplied by, for the flights that have flown on from a path in `PATH_SHARES`.
+---@return (number|false)[] speeds, boolean isDynamic `true` if the speed changes in flight. A speed is `false` where the taxi map decides.
+---@return number[] shares Multiplier per point, see `GetPathShares`.
 local function GetPointSpeeds(points, areaID, network)
 	local speeds = {} ---@type (number|false)[]
 	local shares = {} ---@type number[]
@@ -1035,7 +1028,7 @@ local function GetPointSpeeds(points, areaID, network)
 	local ramp = network and lib.Sim.NETWORK_RAMPS[network] or not network and areaID and lib.Sim.AREA_RAMPS[areaID]
 	local isDynamic = false
 
-	-- the speeds of taking off and landing are the ones of the path the flight takes off or lands on if it has any, and the ones of the taxi map if not
+	-- take-off and landing speeds come from the first and last path if they have any, else from the taxi map
 	local firstPath, lastPath = points[1] and points[1].pathId, points[numPoints] and points[numPoints].pathId
 	local firstRamp, lastRamp = lib.Sim.PATH_RAMPS[firstPath], lib.Sim.PATH_RAMPS[lastPath]
 	local takeoffs = firstRamp and firstRamp.takeoff or (ramp and ramp.takeoff)
@@ -1047,7 +1040,7 @@ local function GetPointSpeeds(points, areaID, network)
 		local takeoff = takeoffs and (not takeoffOfPath or points[i].pathId == firstPath) and takeoffs[i] or nil
 		local landing = landings and (not landingOfPath or points[i].pathId == lastPath) and landings[#landings - (numPoints - 1 - i)] or nil
 		local ramped = i < numPoints and (landing or takeoff) or nil
-		-- taking off and landing on a path with its own speeds for it comes before the speeds the path sets, which are for where it is passed too
+		-- a path's own ramp comes before the speeds it sets, which also apply where it is passed
 		local ofPath = ramped and ((landing and landingOfPath) or (not landing and takeoffOfPath))
 		local speed = ofPath and ramped * TAXI_SPEED_SCALE or GetPathSpeed(points[i])
 
@@ -1071,7 +1064,7 @@ local function GetPointSpeeds(points, areaID, network)
 	return speeds, isDynamic, shares
 end
 
--- Returns the speed a stretch between two points is flown at going by its length, if the taxi map flies slower where the points are close.
+-- The speed of a stretch by its length, where the taxi map flies slower between close points.
 ---@param areaID? number
 ---@param yards number
 ---@param network? number
@@ -1096,63 +1089,63 @@ end
 -- MARK: Flight information
 --
 
--- A stretch of a flight that is flown from point to point, the flight starts a new one where it jumps (teleports and map changes).
+-- A stretch flown point to point; a new one starts where the flight jumps (teleport, map change).
 ---@class TaxiTimerLib-1.0_FlightSegment
 ---@field public points TaxiTimerLib-1.0_TaxiPathNode[]
----@field public distance? number The yards flown.
----@field public distance2D? number The yards flown as seen from above.
----@field public speed? number The average speed in yards per second.
----@field public intervals? number[] The yards flown between each point of the segment and the next.
+---@field public distance? number Yards flown.
+---@field public distance2D? number The same seen from above.
+---@field public speed? number Average, in yards per second.
+---@field public intervals? number[] Yards from each point to the next.
 ---@field public intervals2D? number[] The same as seen from above.
 
 ---@class TaxiTimerLib-1.0_FlightStep
----@field public distance number The yards flown between a point and the next.
+---@field public distance number Yards from a point to the next.
 ---@field public distance2D number The same as seen from above.
----@field public speed number The speed in yards per second it is flown at.
----@field public distanceLeft number The yards left of the flight after it.
----@field public durationLeft number The seconds left of the flight after it.
+---@field public speed number Yards per second.
+---@field public distanceLeft number Yards left after it.
+---@field public durationLeft number Seconds left after it.
 
----@class TaxiTimerLib-1.0_FlightGeometry The points a flight goes through and how far it is between them, which does not depend on how fast it is flown.
+---@class TaxiTimerLib-1.0_FlightGeometry The points of a flight and the distances between them, independent of speed.
 ---@field public nodes TaxiTimerLib-1.0_TaxiRouteNode[]
 ---@field public points TaxiTimerLib-1.0_TaxiPathNode[]
 ---@field public segments TaxiTimerLib-1.0_FlightSegment[]
----@field public delay number The seconds the paths say the flight waits at stops along the way.
----@field public arrivals (number|false)[] `arrivals[i]` is the id of the last path flown to get to `nodes[i + 1]`.
----@field public trips table<number, number[]> `trips[i]` is the taxi nodes flown from `nodes[i]` to `nodes[i + 1]` where the game did not give the ones between them.
+---@field public delay number Seconds the paths say the flight waits at stops.
+---@field public arrivals (number|false)[] `arrivals[i]` is the id of the last path flown to `nodes[i + 1]`.
+---@field public trips table<number, number[]> `trips[i]`: taxi nodes flown from `nodes[i]` to `nodes[i + 1]` where the game gave none between.
 ---@field public maps table<number, boolean> The maps the points are on.
----@field public shared table<number, table<number, boolean>> `shared[map][other]` for two of those maps that share their positions, as the flight flies from one to the other.
----@field public distance number The yards flown.
----@field public distance2D number The yards flown as seen from above (without climbing and descending).
+---@field public shared table<number, table<number, boolean>> `shared[map][other]` for maps that share positions where the flight crosses.
+---@field public distance number Yards flown.
+---@field public distance2D number The same seen from above.
 
 ---@class TaxiTimerLib-1.0_FlightInfo
----@field public distance number The yards flown.
----@field public distance2D number The yards flown as seen from above (without climbing and descending).
----@field public speed number The average speed in yards per second (`distance / speed` is the seconds spent flying).
----@field public duration number The estimated seconds the flight takes.
----@field public delay number The seconds the paths say the flight waits at stops along the way.
+---@field public distance number Yards flown.
+---@field public distance2D number The same seen from above.
+---@field public speed number Average yards per second (`distance / speed` is the seconds flying).
+---@field public duration number Estimated seconds.
+---@field public delay number Seconds the paths say the flight waits at stops.
 ---@field public delayIncluded boolean If the `delay` is part of the `duration`.
 ---@field public nodes TaxiTimerLib-1.0_TaxiRouteNode[]
 ---@field public points TaxiTimerLib-1.0_TaxiPathNode[]
 ---@field public segments TaxiTimerLib-1.0_FlightSegment[]
----@field public steps TaxiTimerLib-1.0_FlightStep[] The stretches between the points in the order they are flown.
+---@field public steps TaxiTimerLib-1.0_FlightStep[] The stretches between the points, in flight order.
 ---@field public maps table<number, boolean> The maps the points are on.
----@field public shared table<number, table<number, boolean>> `shared[map][other]` for two of those maps that share their positions, as the flight flies from one to the other.
----@field public dynamicSpeed boolean If the speed changes during the flight (the speed we fly at then says nothing about the rest of the flight).
----@field public areaSpeed number The speed the stretches without a speed of their own are flown at, which is the speed of the taxi map or the speed of the taxi node the flight starts at (with the `speedModifier`).
----@field public speedModifier number What every speed of the flight was multiplied by (1 if nothing makes the flight path mount fly faster or slower).
+---@field public shared table<number, table<number, boolean>> See `TaxiTimerLib-1.0_FlightGeometry`.
+---@field public dynamicSpeed boolean If the speed changes in flight: our speed then says nothing about the rest.
+---@field public areaSpeed number Speed of stretches without their own: the taxi map's or the start node's, with `speedModifier`.
+---@field public speedModifier number Multiplier on every speed (1 if nothing changes the taxi mount's speed).
 ---@field public arrivals (number|false)[] See `TaxiTimerLib-1.0_FlightGeometry`.
 ---@field public trips table<number, number[]> See `TaxiTimerLib-1.0_FlightGeometry`.
 ---@field public donotadjustarrivaltime? boolean
 
 ---@param nodes TaxiTimerLib-1.0_TaxiRouteNode[]
----@param shown? table<number, boolean> The ids of the taxi nodes the taxi map shows. A trip does not pass one of them, as the game would have given it as part of the route.
----@param faction? string The faction of the player ("Alliance" or "Horde"), a trip does not pass the taxi nodes only the other faction can use.
----@param trips? table<number, number[]> `trips[i]` is the taxi nodes flown from `nodes[i]` to `nodes[i + 1]`, both included, as they were found when a flight was recorded. Those are used in place of looking for them.
+---@param shown? table<number, boolean> Ids of the taxi nodes the taxi map shows; a trip passes none of them.
+---@param faction? string "Alliance" or "Horde"; a trip does not pass taxi nodes of the other.
+---@param trips? table<number, number[]> Recorded `trips[i]` from `nodes[i]` to `nodes[i + 1]`, both included; used in place of searching.
 ---@return TaxiTimerLib-1.0_TaxiPathNode[] points
 ---@return TaxiTimerLib-1.0_FlightSegment[] segments
 ---@return number delay
----@return (number|false)[] arrivals `arrivals[i]` is the id of the last path flown to get to `nodes[i + 1]` (`false` if no path is known to it).
----@return table<number, number[]> trips `trips[i]` is the taxi nodes flown from `nodes[i]` to `nodes[i + 1]` where the game did not give the ones between them.
+---@return (number|false)[] arrivals See `TaxiTimerLib-1.0_FlightGeometry`; `false` if no path is known.
+---@return table<number, number[]> trips See `TaxiTimerLib-1.0_FlightGeometry`.
 local function GetPointsFromNodes(nodes, shown, faction, trips)
 	local paths = {} ---@type TaxiTimerLib-1.0_TaxiPathNode[][]
 	local nodeIds = {} ---@type number[]
@@ -1170,7 +1163,7 @@ local function GetPointsFromNodes(nodes, shown, faction, trips)
 			nodeIds[#paths] = to.nodeID
 			fromIds[#paths] = from.nodeID
 		elseif from.nodeID ~= to.nodeID then
-			-- no path between the two, so the game flew through taxi nodes it does not show
+			-- no path: the game flew through taxi nodes it does not show
 			local trip = trips and trips[i - 1] or GetTaxiBridge(from.nodeID, to.nodeID, shown, faction) or {}
 
 			if #trip > 0 then
@@ -1197,7 +1190,7 @@ local function GetPointsFromNodes(nodes, shown, faction, trips)
 	local segment ---@type TaxiTimerLib-1.0_FlightSegment?
 	local delay = 0
 
-	-- the points are split up where the flight doesn't fly from one point to the next (teleports and map changes)
+	-- split where the flight jumps (teleports and map changes)
 	for i = 1, #points do
 		local point = points[i]
 		local previous = points[i - 1]
@@ -1218,7 +1211,7 @@ local function GetPointsFromNodes(nodes, shown, faction, trips)
 end
 
 -- Returns the points a flight goes through and how far it is between them.
----@param nodes TaxiTimerLib-1.0_TaxiRouteNode[] The taxi nodes of the route in the order they are flown.
+---@param nodes TaxiTimerLib-1.0_TaxiRouteNode[] In flight order.
 ---@param shown? table<number, boolean> See `GetPointsFromNodes`.
 ---@param faction? string See `GetPointsFromNodes`.
 ---@param trips? table<number, number[]> See `GetPointsFromNodes`.
@@ -1266,12 +1259,12 @@ function lib.GetFlightGeometry(nodes, shown, faction, trips)
 	}
 end
 
-local INCLUDE_STOP_DELAYS = false -- if the seconds waiting at stops along the paths are added to the flight time (not confirmed that flights wait at these, so it's shown in the debug tooltip until it is)
+local INCLUDE_STOP_DELAYS = false -- add stop delays to the flight time; unconfirmed that flights wait, so debug tooltip only
 
--- Returns what the flight is estimated to be like at the speeds the game flies the taxi map at.
+-- Returns the flight estimate at the speeds the game flies the taxi map at.
 ---@param geometry TaxiTimerLib-1.0_FlightGeometry
 ---@param areaID? number
----@param speedModifier? number What the speeds are multiplied by for something that makes the flight path mount fly faster or slower (1.2 for 20% faster), the game side knows what that is.
+---@param speedModifier? number Multiplier on the speeds (1.2 for 20% faster); the game side knows it.
 ---@return TaxiTimerLib-1.0_FlightInfo? flightInfo
 function lib.GetFlightInfoFromGeometry(geometry, areaID, speedModifier)
 	local modifier = speedModifier and speedModifier > 0 and speedModifier or 1
@@ -1280,7 +1273,7 @@ function lib.GetFlightInfoFromGeometry(geometry, areaID, speedModifier)
 	local areaSpeed = lib.Speed(areaID, network)
 	local speeds, isDynamic, shares = GetPointSpeeds(geometry.points, areaID, network)
 
-	-- some taxi nodes have a mount that flies faster or slower than the others of the taxi map, the whole flight is flown on the mount of the node it starts at
+	-- the whole flight is flown on the mount of the node it starts at, which can be faster or slower
 	local nodeSpeed = firstNode and lib.Sim.NODE_SPEEDS[firstNode.nodeID]
 
 	if nodeSpeed then
@@ -1290,7 +1283,7 @@ function lib.GetFlightInfoFromGeometry(geometry, areaID, speedModifier)
 
 	areaSpeed = areaSpeed * modifier
 
-	-- the taxi maps where what is flown is longer or shorter than the points say (instances, which give no positions to find that out from)
+	-- instances: what is flown differs from the points, and there are no positions to tell
 	local scale = areaID and lib.Sim.AREA_DISTANCE_SCALE[areaID] or 1
 
 	local segments = {} ---@type TaxiTimerLib-1.0_FlightSegment[]
@@ -1299,7 +1292,7 @@ function lib.GetFlightInfoFromGeometry(geometry, areaID, speedModifier)
 	local numPoints = 0
 	local duration = 0
 
-	-- each stretch between two points is timed on its own as they do not all share the same speed
+	-- each stretch is timed on its own: speeds differ
 	for i = 1, #geometry.segments do
 		local segment = geometry.segments[i]
 		local intervals = segment.intervals or {}
@@ -1376,8 +1369,8 @@ function lib.GetFlightInfoFromGeometry(geometry, areaID, speedModifier)
 	end
 end
 
--- Returns what the flight along the taxi nodes is estimated to be like.
----@param nodes TaxiTimerLib-1.0_TaxiRouteNode[] The taxi nodes of the route in the order they are flown.
+-- Returns the flight estimate along the taxi nodes.
+---@param nodes TaxiTimerLib-1.0_TaxiRouteNode[] In flight order.
 ---@param areaID? number
 ---@param speedModifier? number See `GetFlightInfoFromGeometry`.
 ---@param shown? table<number, boolean> See `GetPointsFromNodes`.
@@ -1388,7 +1381,7 @@ function lib.GetFlightInfoFromNodes(nodes, areaID, speedModifier, shown, faction
 	return lib.GetFlightInfoFromGeometry(lib.GetFlightGeometry(nodes, shown, faction, trips), areaID, speedModifier)
 end
 
--- Returns the seconds left of the flight when the given yards are left of it, going by the speed of each stretch.
+-- Returns the seconds left when the given yards are left, by the speed of each stretch.
 ---@param info TaxiTimerLib-1.0_FlightInfo
 ---@param distance number
 ---@return number seconds
@@ -1406,8 +1399,8 @@ function lib.GetFlightTimeLeft(info, distance)
 	return 0
 end
 
--- Returns the yards left of the flight when the given yards were flown as seen from above, which is all the game tells of where
--- we are. Each stretch climbs or descends by its own, so a dive is many yards flown for the few seen from above.
+-- Returns the yards left given the yards flown as seen from above, which is all the game tells.
+-- A dive is many yards flown for the few seen from above.
 ---@param info TaxiTimerLib-1.0_FlightInfo
 ---@param flown2D number
 ---@return number yards
@@ -1436,16 +1429,17 @@ end
 ---@class TaxiTimerLib-1.0_FlightCheckpoint
 ---@field public nodeID number
 ---@field public name? string
----@field public lands boolean If the flight lands at the taxi node (the first and last of the route), `false` where it passes the taxi node without landing.
----@field public transit boolean If the taxi node is only passed (a tunnel between two layers of the map), so a stop that is asked for lands at the one after it.
----@field public pointIndex number The index in `info.points` of the point flown at the taxi node.
----@field public distance number The yards flown when it is reached.
----@field public time number The seconds flown when it is reached, going by the speeds of the flight. Where the flight cuts the corner to fly past the taxi node it is the last time the stop can be asked for.
----@field public offset number The seconds `time` is later than the point of the flight at the taxi node (`pointIndex`), where it was seen that the stop can be asked for after the flight has gone past that point.
----@field public landDistance number The yards flown when the flight lands at the taxi node after asking to stop there. It is `distance` where the flight flies to the taxi node, and more where the path to it is cut short to fly past it (the rest of the path is flown to land).
----@field public landTime number The seconds flown when the flight lands at the taxi node after asking to stop there, going by the speeds of the flight.
+---@field public lands boolean Only the first and last of the route.
+---@field public transit boolean Only passed (between two map layers): a requested stop lands at the one after.
+---@field public pointIndex number Index in `info.points` of the point flown at the taxi node.
+---@field public distance number Yards flown when reached.
+---@field public time number Seconds flown when reached; where the flight cuts the corner, the last time a stop can be asked for.
+---@field public offset number Seconds `time` is later than the point at `pointIndex`, where a stop was seen to still work.
+---@field public landDistance number Yards flown when landing there on a requested stop: `distance` plus the path cut short to fly past.
+---@field public landTime number Seconds flown at that landing.
 
--- What a table of the sim file that is for flying past a taxi node has for flying from one taxi node past another to a third: `[node] = { [from] = { [to] = value } }`, or `[node] = { [from] = value }` for all of the taxi nodes it goes on to.
+-- Sim table entry for flying from `from` past `node` to `to`: `[node] = { [from] = { [to] = value } }`,
+-- or `[node] = { [from] = value }` for any `to`.
 ---@param entries table<number, table<number, table<number, number>|number>>
 ---@param node number
 ---@param from number
@@ -1462,16 +1456,15 @@ local function GetPassingEntry(entries, node, from, to)
 	return ofFrom and ofFrom[to] or nil
 end
 
--- Returns where the flight reaches each taxi node of its route, to show the progress of the flight.
--- The first is at 0 yards and 0 seconds, the last at `info.distance` and `info.duration`.
--- A taxi node of the route that the flight does not fly through (the game skips the points near it) is where the flight is closest to it, which is the point before it.
+-- Returns where the flight reaches each taxi node of its route, to show progress.
+-- A taxi node whose points are all skipped is where the flight comes closest to it.
 ---@param info TaxiTimerLib-1.0_FlightInfo
 ---@return TaxiTimerLib-1.0_FlightCheckpoint[] checkpoints
 function lib.GetFlightCheckpoints(info)
 	local points, segments, steps, nodes = info.points, info.segments, info.steps, info.nodes
 	local numPoints = #points
 
-	-- the yards and seconds flown when each point is reached, there is no step between where a segment ends and the next begins
+	-- yards and seconds flown at each point; no step between segments
 	local distances, times, speeds = {}, {}, {} ---@type number[], number[], number[]
 	local distance, time = 0, 0
 	local numPoint, numStep = 0, 0
@@ -1491,7 +1484,7 @@ function lib.GetFlightCheckpoints(info)
 		end
 	end
 
-	-- the last point of the path that goes to each node, looking on from where the node before was
+	-- the last point of the path arriving at each node, searching on from the node before
 	local checkpoints = {} ---@type TaxiTimerLib-1.0_FlightCheckpoint[]
 	local from = 1
 
@@ -1515,7 +1508,7 @@ function lib.GetFlightCheckpoints(info)
 				end
 			end
 
-			-- every point of the path arriving was left out to fly past the taxi node (the short paths between the taxi nodes of a small place), so it is where the flight comes closest to it
+			-- every point of the arriving path was skipped (short paths): use where the flight comes closest
 			local arriving = pathId and lib.GetTaxiPathNodes(pathId)
 			local target = not found and arriving and arriving[#arriving]
 
@@ -1531,7 +1524,7 @@ function lib.GetFlightCheckpoints(info)
 				end
 			end
 
-			-- where the taxi node was seen to be reached, which only moves where it is shown (the points that are flown are the same)
+			-- where the taxi node was seen to be reached; only moves where it is shown
 			local stop = GetPassingEntry(lib.Sim.NODE_STOPS, nodes[i].nodeID, nodes[i - 1].nodeID, nodes[i + 1].nodeID)
 
 			if found and stop then
@@ -1545,7 +1538,7 @@ function lib.GetFlightCheckpoints(info)
 			end
 		end
 
-		-- asking to stop lands at the taxi node, so the part of the path that is left out to fly past it is flown after all, at the speed it was flown at before
+		-- a stop flies the rest of the path that was cut short to fly past, at the speed before it
 		local landDistance, landTime = distances[index] or 0, times[index] or 0
 
 		if i > 1 and i < #nodes and points[index] and points[index].pathId == info.arrivals[i - 1] then
@@ -1564,7 +1557,7 @@ function lib.GetFlightCheckpoints(info)
 			end
 		end
 
-		-- where it was seen that the stop can still be asked for, which is later than the point the taxi node is shown at where the flight cuts the corner, and never after landing
+		-- where a stop was seen to still work: after the node's point where the flight cuts the corner, never after landing
 		local offset = 0
 
 		if i > 1 and i < #nodes then

@@ -1,7 +1,7 @@
--- How far apart two flights were at the same seconds of the flight, for `--compare=N,M`, to see where two flights that begin the same way leave each other (a flight that passed a taxi node and one that landed there, or a stop that turned the flight back onto the path it was on).
+-- How far apart two flights were at the same seconds, for `--compare=N,M`: where they leave each other.
 
 local STEP = 2 -- seconds between the lines
-local LEAVES = { 8, 25 } -- yards apart that are pointed out: where the flights are still on the same track, and where they have left each other
+local LEAVES = { 8, 25 } -- yards apart that are pointed out: still on the same track, and having left each other
 
 ---@return fun(analyses: FlightAnalysis[], first: number, second: number)
 return function()
@@ -13,7 +13,7 @@ return function()
 		print(format(text, ...))
 	end
 
-	-- the flight as it was recorded, not the one made of it up to where it landed (that one is listed after it)
+	-- the flight as recorded, not the one made of it up to where it landed (listed after it)
 	---@param analyses FlightAnalysis[]
 	---@param index number
 	---@return FlightAnalysis?
@@ -25,7 +25,7 @@ return function()
 		end
 	end
 
-	-- where the flight was the seconds after it took off
+	-- where the flight was that many seconds after take off
 	---@param a FlightAnalysis
 	---@param seconds number
 	---@return number? x

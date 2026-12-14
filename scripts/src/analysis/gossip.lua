@@ -1,28 +1,28 @@
--- What the gossip options that put the player on a flight can be: the flights between the taxi nodes close to where the flight started and ended that take as long as it did.
+-- What a gossip flight can be: flights between the taxi nodes near its start and end that take as long.
 
-local START_YARDS = 200 -- how far from a taxi node the player can be when the flight starts (it is seen up to a moment after taking off)
-local END_YARDS = 300 -- how far from a taxi node the player can be when the flight is over (the player is seen some seconds after landing)
+local START_YARDS = 200 -- yards from a taxi node at the start (seen up to a moment after take off)
+local END_YARDS = 300 -- yards from a taxi node at the end (seen some seconds after landing)
 local MAX_SHOWN = 4 -- the candidates shown for each
-local CLOSE_SECONDS = 3 -- a candidate that is this close in time is a good one
-local APART_SECONDS = 3 -- and the next one has to be this much further off for the first one to be the likely one
+local CLOSE_SECONDS = 3 -- seconds; a candidate this close in time is a good one
+local APART_SECONDS = 3 -- seconds the next one has to be further off for the first to be the likely one
 
 ---A taxi node close to a place.
 ---@class GossipNode
 ---@field id number
----@field yards? number How far it is, not known for the ones that are only reachable.
+---@field yards? number Not known for the ones that are only reachable.
 
 ---A taxi node that is known to be a distance from a place.
 ---@class GossipNearNode : GossipNode
 ---@field yards number
 
 ---@class GossipCandidate
----@field from number The taxi node the flight starts at.
----@field to number The taxi node it ends at.
+---@field from number
+---@field to number
 ---@field estimate number The seconds the simulation gives it.
 ---@field error number The estimate minus the seconds the flight took.
----@field startYards number How far the start was from the taxi node.
----@field endYards? number How far the end was from the taxi node.
----@field named boolean If the option that was chosen has the name of the place the flight goes to in it.
+---@field startYards number
+---@field endYards? number
+---@field named boolean If the chosen option has the name of the destination in it.
 
 ---@param ctx AnalysisContext
 ---@return fun(entries: GossipFlightRecord[], loadData: TaxiDataLoader, getClient: (fun(record: { flavor?: TaxiTimerLib-1.0_GameFlavor, project?: number }): TaxiTimerLib-1.0_GameFlavor), analyses: FlightAnalysis[], known: table<string, table<number, number[]>>): GossipDbEntry[]
@@ -31,7 +31,7 @@ return function(ctx)
 	local printf, warn = util.printf, util.warn
 	local format, abs, sqrt = string.format, math.abs, math.sqrt
 
-	-- the taxi nodes of the map that are close to a place, nearest first
+	-- taxi nodes of the map within `yards`, nearest first
 	---@param data TaxiData
 	---@param x number
 	---@param y number
@@ -55,7 +55,7 @@ return function(ctx)
 		return found
 	end
 
-	-- `UnitPosition` gives y before x, and the places in the entries are what it gave. Which one matches the taxi nodes is found by trying both.
+	-- `UnitPosition` gives y before x and the entries hold what it gave: both orders are tried against the taxi nodes.
 	---@param x number
 	---@param y number
 	---@param map number
@@ -73,7 +73,7 @@ return function(ctx)
 		return best, bestSwap
 	end
 
-	-- if the flight ended where the game gives no position (a loading screen or an instance), so it is not known where it landed and the seconds it flew are only the start of it
+	-- if the flight ended where the game gives no position: landing unknown, the seconds only its start
 	---@param entry GossipFlightRecord
 	---@return boolean
 	local function endedUnseen(entry)
@@ -81,7 +81,6 @@ return function(ctx)
 		return not landing or not landing.x or not landing.y or (landing.x == 0 and landing.y == 0)
 	end
 
-	-- the text of what the player chose
 	---@param entry GossipFlightRecord
 	---@return string
 	local function chosenText(entry)
@@ -158,7 +157,7 @@ return function(ctx)
 		return candidates
 	end
 
-	-- the option that was most likely the one: the last choice before the flight
+	-- the last choice before the flight is most likely the one
 	---@param entry GossipFlightRecord
 	---@return GossipChoiceRecord?
 	local function lastChoice(entry)
@@ -233,7 +232,7 @@ return function(ctx)
 					print("   no path between the taxi nodes close to where it started and ended")
 				else
 					local first, second = candidates[1], candidates[2]
-					-- a flight that ended in a loading screen is longer than the seconds it was seen for, so a flight is not too long for it
+					-- a flight that ended in a loading screen is longer than it was seen for
 					local close = entry.duration and (abs(first.error) <= CLOSE_SECONDS or (unseen and first.error >= -CLOSE_SECONDS))
 					local likely = close and (first.named or not second or abs(second.error) - abs(first.error) >= APART_SECONDS)
 					for i = 1, math.min(MAX_SHOWN, #candidates) do

@@ -1,4 +1,4 @@
--- Runs the progress of the flight of core.lua (where we are in the flight and what a stop that was asked for does to the bar) without the game, as it makes no game calls.
+-- The flight progress of core.lua, which makes no game calls.
 local ROOT = (TAXITIMER_ROOT or ".") .. "/"
 
 local failures = 0
@@ -19,7 +19,7 @@ local b = text:find("-- MARK: Widgets", a, true)
 local env = { min = math.min, max = math.max, setmetatable = setmetatable }
 local newProgress = assert(load(text:sub(a, b - 1) .. "\nreturn progress", "progress", "t", env))
 
--- a flight of three taxi nodes passed and a destination, where the third is flown past so landing at it is later than the notch
+-- three taxi nodes and a destination; the third is flown past, landing there is later than the notch
 local function flight()
   local progress = newProgress()
   progress:Start({ duration = 300 })
@@ -34,7 +34,7 @@ local function flight()
   return progress
 end
 
--- a stop lands at the taxi node when the flight lands there, not where the notch is
+-- a stop lands at the taxi node's landing time, not at the notch
 do
   local progress = flight()
   progress:SetStop(2)
@@ -63,7 +63,7 @@ do
   check(progress.stopIndex == 4 and progress.stopAt == 230, "and the one after that, if that is missed too")
 end
 
--- one that was too late for the last taxi node before the destination goes on to the destination
+-- too late for the last taxi node before the destination: flies on to the destination
 do
   local progress = flight()
   progress:SetStop(4)
@@ -72,7 +72,7 @@ do
   check(missed and progress.stopAt == nil and progress.stopIndex == nil, "the flight goes on as it was when it lands at the destination anyway")
 end
 
--- a loading screen is left out of the clock, as if it never happened
+-- a loading screen is left out of the clock
 do
   local progress = flight()
   progress.endTime = 290
@@ -89,7 +89,7 @@ do
   check(progress.elapsedAt == 25 and progress:Clock(27) == 20, "a position from after the loading screen stays")
 end
 
--- the taxi nodes that are only passed (a tunnel between two layers of the map) are not on the bar
+-- taxi nodes that are only passed are not on the bar
 do
   local progress = newProgress()
   env.TTL = {

@@ -1,6 +1,5 @@
--- Writes some of the recorded flights to a file of their own, for a test to run the analysis on (`scripts/tests/data`).
--- The flights are copied as they are in the recordings, by where they are in them (the number the analysis shows for a flight).
--- usage: lua scripts/fixture.lua OUT.lua N,N,... "What the flights are, for the first line of the file"
+-- Writes some recorded flights (by their number in the analysis) to a file of their own, for a test.
+-- usage: lua scripts/fixture.lua OUT.lua N,N,... "What the flights are"
 
 local out, list, what = arg[1], arg[2], arg[3]
 if not out or not list or not what then

@@ -1,7 +1,7 @@
--- The taxi nodes whose mount flies at another speed than the others of the taxi map, as `NODE_SPEEDS`. The whole flight is flown on the mount of the node it starts at.
--- Paths that are flown slower look the same from their flights, so it takes a flight that went on past another taxi node at the speed to tell it is the node.
+-- Taxi nodes whose mount flies at another speed than their taxi map (`NODE_SPEEDS`); the first mount is kept.
+-- Slow paths look the same: only a flight that went on past another taxi node at that speed tells.
 
-local NODE_MIN_SECONDS = 5 -- seconds the paths of the flights from a taxi node must get closer by in all for it to have a speed
+local NODE_MIN_SECONDS = 5 -- seconds the flights from a taxi node must get closer by in all, on their paths
 
 ---@param ctx AnalysisContext
 ---@param common table
@@ -11,7 +11,6 @@ return function(ctx, common)
 	local format = string.format
 	local override, secondsOff = common.override, common.secondsOff
 
-	-- the flights by the taxi node they start at
 	---@param flights SuggestFlight[]
 	---@return table<number, SuggestFlight[]> byNode
 	---@return number[] nodeOrder
@@ -31,7 +30,7 @@ return function(ctx, common)
 		return byNode, nodeOrder
 	end
 
-	-- the speed the flights were flown at for most of the time
+	-- the speed flown for most of the time
 	---@param flights SuggestFlight[]
 	---@param scale number
 	---@return number? speed
@@ -53,10 +52,10 @@ return function(ctx, common)
 		return dominant
 	end
 
-	-- the speed the flights were flown at for most of the time after the first path of their route, which the mount of the node is still flown on
+	-- the same after the first path of the route, still on the mount of the node
 	---@param flights SuggestFlight[]
 	---@param scale number
-	---@return number? speed Nothing if none of them went on past another taxi node.
+	---@return number? speed Nil if none went on past another taxi node.
 	local function onwardSpeed(flights, scale)
 		local onward = {} ---@type SuggestFlight[]
 		for _, flight in ipairs(flights) do
@@ -74,7 +73,7 @@ return function(ctx, common)
 		return dominantSpeed(onward, scale)
 	end
 
-	-- if the flights of every path from the node are closer to how long they took with the speed
+	-- if the flights of every path from the node are closer with the speed
 	---@param lib TaxiTimerLib-1.0
 	---@param map number
 	---@param flights SuggestFlight[]
@@ -112,12 +111,12 @@ return function(ctx, common)
 			local nodeFlights = byNode[node]
 			local dominant = dominantSpeed(nodeFlights, m.scale)
 			local had = m.sim.nodes[node]
-			local wanted = dominant ~= m.cruise and dominant or nil -- a node that flies like the rest of the taxi map needs none
+			local wanted = dominant ~= m.cruise and dominant or nil -- none needed if it flies like the rest
 			local onward = wanted and onwardSpeed(nodeFlights, m.scale) or nil
-			-- where a path from it is not closer with the speed, or the flights went on at another, it is paths that are slow, which is for their own speeds to say
+			-- a path not closer with it, or flights going on at another speed: slow paths, left to their own speeds
 			local agree = not wanted or ((onward == nil or onward == wanted) and pathsCloser(lib, map, nodeFlights, node, wanted))
 			if dominant and wanted ~= had and agree then
-				-- how much closer the flights from the node get to how long they took
+				-- seconds closer for the flights from the node
 				local before = secondsOff(lib, map, nodeFlights)
 				local restore = override(lib.Sim, "NODE_SPEEDS", node, wanted)
 				local after = secondsOff(lib, map, nodeFlights)
@@ -133,7 +132,7 @@ return function(ctx, common)
 					else
 						out[#out + 1] = format("    remove from NODE_SPEEDS:    [%d] = ... -- %s (the %d flight%s from it fly like the rest of the taxi map)", node, name, count, count == 1 and "" or "s")
 					end
-					-- a speed that is not written is not there when the paths are looked at (otherwise it would hide what they need)
+					-- an unwritten speed is taken out again, or it would hide what the paths need
 					if onward or not wanted then
 						m.restores[#m.restores + 1] = override(lib.Sim, "NODE_SPEEDS", node, wanted)
 					end

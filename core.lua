@@ -24,7 +24,6 @@ local function print(text, ...)
 	DEFAULT_CHAT_FRAME:AddMessage(format(text, ...), 1, 1, 0)
 end
 
--- Rounds a number to the amount of decimals.
 ---@param value? number
 ---@param decimals number
 ---@return number
@@ -36,7 +35,6 @@ local function Round(value, decimals)
 	return floor(value * mult + 0.5) / mult
 end
 
--- Get the name of a taxi node.
 ---@param node TaxiTimerLib-1.0_FlightCheckpoint|TaxiTimerLib-1.0_TaxiRouteNode|TaxiNodeInfo
 ---@return string
 local function NodeName(node)
@@ -47,18 +45,18 @@ end
 local SV do
 
 	---@class TaxiTimerDBOptions
-	---@field public debug boolean Enable debug which may display additional elements.
-	---@field public record boolean Enable dumping of flight records for later anaysis.
-	---@field public collect boolean Keep the flights that differ from the estimate (and the ones the estimate does not know) for later analysis, which the player can share.
-	---@field public mode VisualizationMode How the flight is shown.
+	---@field public debug boolean
+	---@field public record boolean Keep every flight record for analysis.
+	---@field public collect boolean Keep flights that differ from or are unknown to the estimate.
+	---@field public mode VisualizationMode
 	---@field public bar VisualizationBarPoint
-	---@field public timer boolean If the bar shows the time left.
-	---@field public timerPosition FramePoint The position of the time left.
-	---@field public timerOutline boolean If the time left has an outline.
-	---@field public destination boolean If the bar shows where the flight goes.
+	---@field public timer boolean
+	---@field public timerPosition FramePoint
+	---@field public timerOutline boolean
+	---@field public destination boolean
 	---@field public destinationPosition FramePoint
-	---@field public destinationOutline boolean If the destination has an outline.
-	---@field public checkpoints boolean If the bar shows the taxi nodes along the way.
+	---@field public destinationOutline boolean
+	---@field public checkpoints boolean Taxi nodes shown along the bar.
 
 	---@alias TaxiTimerDBFlights FlightRecord[]
 
@@ -106,7 +104,7 @@ local SV do
 		return copy
 	end
 
-	-- The assumption is that we call this when the addon loads, and that the user can't realistically interact with anything in-game before this happens anyway so we are in no danger of using the SV before the addon load event occurs.
+	-- called on addon load, before anything can use the SV
 	function SV:Init()
 		if type(TaxiTimerDB) ~= "table" then
 			TaxiTimerDB = CopyTable(TaxiTimerDBDefaults)
@@ -118,7 +116,7 @@ local SV do
 		end
 		local options = TaxiTimerDB.options
 		setmetatable(options, { __index = TaxiTimerDBDefaults.options })
-		-- upgrade "details" into "bar" mode and adjust key settings to match the old details behavior
+		-- upgrade the old "details" mode to "bar" with checkpoints
 		if rawget(options, "mode") == "details" then
 			options.mode = "bar"
 			options.checkpoints = true
@@ -200,8 +198,6 @@ local SV do
 
 end
 
--- Append the flight information to the visible GameTooltip.
--- Displays additional information when debug is enabled.
 ---@param info TaxiTimerLib-1.0_FlightInfo
 ---@param addDestinationName? boolean
 local function AddFlightTooltipLines(info, addDestinationName)
@@ -247,27 +243,26 @@ local Visualization do
 	local WHITE_TEXTURE = "Interface\\Buttons\\WHITE8X8"
 
 	-- the colors of the bar, as red, green, blue and alpha
-	local FILL_COLOR = { 1, 0.78, 0.1, 1 } -- what is flown (the color when there are no atlases, the yellow of the casting bar)
-	local DONE_COLOR = { 0.35, 0.85, 0.4, 1 } -- what is flown of the route up to the last taxi node we passed (the color when there are no atlases, and of the text)
-	local DONE_TINT = { 0.55, 1, 0.65 } -- the same, as the tint of the texture of a finished cast
+	local FILL_COLOR = { 1, 0.78, 0.1, 1 } -- flown part, plain skin
+	local DONE_COLOR = { 0.35, 0.85, 0.4, 1 } -- flown up to the last passed taxi node, plain skin and text
+	local DONE_TINT = { 0.55, 1, 0.65 } -- the same as a texture tint
 
-	-- The look of the casting bar of the game, by the atlas it uses for each part (see `CastingBarFrame.xml` of `Blizzard_UIPanels_Game`).
-	-- Where the game does not have them all (the older clients) the plain textures and colors above are used.
+	-- Atlases of the game's casting bar; clients lacking any use the plain skin.
 	local ATLAS = {
 		background = "ui-castingbar-background",
 		border = "ui-castingbar-frame",
 		fill = "ui-castingbar-filling-standard",
-		done = "ui-castingbar-full-standard", -- the bar of a finished cast, used for the stretches of the route that are flown
+		done = "ui-castingbar-full-standard", -- finished cast: the flown stretches
 		spark = "ui-castingbar-pip", -- the edge of the fill
 		sparkGlow = "cast_standard_pipglow", -- trails behind the spark
-		barMask = "cast_standard_barmask", -- the shape of the bar, what trails behind the spark is cut to it
-		pip = "UI-HUD-ExperienceBar-Frame-Pip", -- the notch of the experience bar where the rested experience ends, used for the taxi nodes and for where the clock says we are
+		barMask = "cast_standard_barmask", -- clips the spark glow
+		pip = "UI-HUD-ExperienceBar-Frame-Pip", -- rested-xp notch: taxi nodes and the clock
 		pipHighlight = "UI-HUD-ExperienceBar-Frame-Pip-Mouseover", -- the same when hovered
-		pipFlare = "cast-empowered-pipflare", -- flashes as a stage is reached, used as a taxi node is passed
-		flash = "ui-castingbar-full-glow-standard", -- flashes as the cast finishes, used as we land
+		pipFlare = "cast-empowered-pipflare", -- stage reached: a taxi node is passed
+		flash = "ui-castingbar-full-glow-standard", -- cast finished: we land
 	}
 
-	local FLASH_SECONDS = 0.4 -- how long the bar stays after landing, for the flash
+	local FLASH_SECONDS = 0.4 -- seconds the bar stays after landing, for the flash
 
 	---@return boolean
 	local function HasAtlases()
@@ -290,15 +285,14 @@ local Visualization do
 		return true
 	end
 
-	-- How the bar looks. The parts of it that differ between the casting bar of the game (with its atlases) and the plain textures and colors for the games that do not have them are all here, so the rest of the code does not have to know which one is used.
-	-- `skin` is the one in use, chosen when the bar is made.
+	-- What differs between the atlas look and the plain one.
 	---@class VisualizationSkin
-	---@field Background fun(frame: Frame) The background of the bar.
-	---@field Fill fun(fill: StatusBar) The texture and color of what is flown.
-	---@field Overlay fun(frame: Frame, fill: StatusBar, overlay: Frame): Texture?, Texture?, Texture?, AnimationGroup? What is drawn over the fill: its border, and the spark, the glow behind it, the flash as we land and its animation (the last four are nil where the skin has none).
-	---@field Done fun(fill: StatusBar): Texture What is flown of the route up to the last taxi node we passed.
+	---@field Background fun(frame: Frame)
+	---@field Fill fun(fill: StatusBar)
+	---@field Overlay fun(frame: Frame, fill: StatusBar, overlay: Frame): Texture?, Texture?, Texture?, AnimationGroup? Spark, glow, flash and its animation (nil where the skin has none).
+	---@field Done fun(fill: StatusBar): Texture Flown up to the last passed taxi node.
 	---@field Pip fun(texture: Texture) The mark of a taxi node, the clock or the stop.
-	---@field NotchExtras fun(notch: VisualizationNotch) What a notch has besides its mark: the highlight as it is hovered and the flare as it is passed.
+	---@field NotchExtras fun(notch: VisualizationNotch) The highlight when hovered and the flare when passed.
 
 	---@type VisualizationSkin
 	local AtlasSkin = {
@@ -317,7 +311,7 @@ local Visualization do
 			border:SetPoint("TOPLEFT", -2, 2)
 			border:SetPoint("BOTTOMRIGHT", 2, -2)
 
-			-- the glow behind the spark does not reach out of the bar at its ends, so they are in a frame that clips what is in it
+			-- clips the spark glow at the ends of the bar
 			local clip = CreateFrame("Frame", nil, frame)
 			clip:SetAllPoints()
 			clip:SetClipsChildren(true)
@@ -330,7 +324,7 @@ local Visualization do
 			sparkGlow:SetBlendMode("ADD")
 			sparkGlow:SetSize(37, 12)
 
-			-- the glow is cut to the shape of the bar, as the casting bar does with its `BorderMask` (the spark itself is taller than the bar on purpose)
+			-- mask the glow to the bar shape, like the casting bar's `BorderMask`
 			local maskInfo = C_Texture.GetAtlasInfo(ATLAS.barMask)
 			if maskInfo and maskInfo.file then
 				local mask = sparkFrame:CreateMaskTexture()
@@ -347,7 +341,6 @@ local Visualization do
 
 			sparkGlow:SetPoint("RIGHT", spark, "LEFT", 2, 0)
 
-			-- flashes as we land
 			local flash = overlay:CreateTexture(nil, "OVERLAY")
 			flash:SetAtlas(ATLAS.flash)
 			flash:SetBlendMode("ADD")
@@ -440,7 +433,7 @@ local Visualization do
 
 	---@type table<VisualizationMode, boolean>
 	local MODES = {
-		off = true, -- nothing
+		off = true,
 		stopwatch = true, -- default UI stopwatch
 		bar = true,
 	}
@@ -449,30 +442,29 @@ local Visualization do
 	-- MARK: Flight progress
 	--
 
-	local TAKEOFF_LAG = 0.25 -- seconds, we find out we are on the taxi on a tick of the GPS, which is half a tick (0.5 s) late on average
-	local RUN_ON = 0.75 -- seconds the bar goes on at the speed of the simulation between the times we get to know where we are
-	local RUN_ON_FIRST = 1.5 -- the same until the first position is known, which takes two ticks of the GPS (the distance is the step from the one before)
-	local STOP_GRACE = 3 -- seconds past the stop we can be, the simulation being off by a bit, before we know it was missed
+	local TAKEOFF_LAG = 0.25 -- seconds; takeoff is seen on a GPS tick, half a tick (0.5 s) late on average
+	local RUN_ON = 0.75 -- seconds the bar runs on between position updates
+	local RUN_ON_FIRST = 1.5 -- the same before the first position (two GPS ticks)
+	local STOP_GRACE = 3 -- seconds past the stop before it counts as missed (simulation error)
 
-	-- Where we are in the flight that is going on, and what that says about the time. It has no widgets and makes no game calls (the time is given), so it can be tried without the game.
+	-- Where we are in the current flight. No widgets or game calls: runs offline.
 	---@class VisualizationProgress
 	---@field public flight? TaxiTimerLib-1.0_FlightInfo
 	---@field public checkpoints? TaxiTimerLib-1.0_FlightCheckpoint[]
-	---@field public startTime? number When the flight began, which is when the clock notch starts too.
-	---@field public positioned boolean If we know where we are in the flight yet, which is only after the first two ticks of the GPS.
-	---@field public elapsed number Seconds of the flight that were flown according to the simulation.
+	---@field public startTime? number When the flight began.
+	---@field public positioned boolean After the first two GPS ticks.
+	---@field public elapsed number Seconds flown per the simulation.
 	---@field public elapsedAt number When `elapsed` was set.
-	---@field public shown number Seconds of the flight the bar is filled up to, which runs on between the times we get to know where we are.
+	---@field public shown number Seconds the bar is filled to.
 	---@field public endTime? number When the time left runs out.
-	---@field public stopAt? number The seconds of the flight at which we land after asking to stop.
-	---@field public stopIndex? number The checkpoint we land at after asking to stop.
+	---@field public stopAt? number Flight seconds at which a requested stop lands.
+	---@field public stopIndex? number The checkpoint it lands at.
 	local Progress = {}
 	Progress.__index = Progress
 
 	---@type VisualizationProgress
 	local progress = setmetatable({ positioned = false, elapsed = 0, elapsedAt = 0, shown = 0 }, Progress)
 
-	-- A flight is chosen. Nothing runs until we take off, which is some time after.
 	---@param info TaxiTimerLib-1.0_FlightInfo
 	function Progress:Start(info)
 		self.flight, self.checkpoints = info, nil
@@ -481,7 +473,7 @@ local Visualization do
 		self.elapsed, self.elapsedAt, self.shown, self.positioned = 0, 0, 0, false
 	end
 
-	-- A loading screen from `since` held the flight for `seconds`: what was set before it moves on by them, as if it never happened.
+	-- A loading screen held the flight: shift what was set before it.
 	---@param since number
 	---@param seconds number
 	function Progress:Shift(since, seconds)
@@ -496,12 +488,10 @@ local Visualization do
 		end
 	end
 
-	-- The flight is over.
 	function Progress:End()
 		self.flight, self.checkpoints, self.endTime, self.startTime = nil, nil, nil, nil
 	end
 
-	-- We are flying: the clock begins to run, and until the first position is known (it takes two ticks) the bar runs on at the speed of the simulation.
 	---@param now number
 	function Progress:Takeoff(now)
 		if not self.flight or self.startTime then
@@ -511,10 +501,10 @@ local Visualization do
 		self.startTime, self.elapsedAt = now, now
 	end
 
-	-- Where we are in the flight according to the simulation, as the seconds left of it.
+	-- `seconds` left per the simulation.
 	---@param seconds number
 	---@param now number
-	---@param trackEnd boolean If the time left is kept up to date by this too, which it is not when the stopwatch has the time.
+	---@param trackEnd boolean False when the stopwatch has the time.
 	function Progress:SetPosition(seconds, now, trackEnd)
 		local info = self.flight
 		if not info then
@@ -528,7 +518,7 @@ local Visualization do
 		end
 	end
 
-	-- The time left of the flight from the stopwatch, it is only the first one that is used as `SetPosition` keeps it up to date.
+	-- Only the first is used: `SetPosition` keeps it up to date.
 	---@param seconds number
 	---@param now number
 	function Progress:SetEndTime(seconds, now)
@@ -543,7 +533,7 @@ local Visualization do
 		return self.endTime and max(self.endTime - now, 0) or 0
 	end
 
-	-- The taxi nodes of the route and when the flight is at them, without the ones that are only passed.
+	-- The route's taxi nodes, without the ones only passed.
 	---@return TaxiTimerLib-1.0_FlightCheckpoint[]
 	function Progress:GetCheckpoints()
 		if not self.checkpoints and self.flight then
@@ -559,7 +549,7 @@ local Visualization do
 		return self.checkpoints or {}
 	end
 
-	-- The seconds of the flight flown by the simulation as of now. Where we are is only known every half second, so it runs on from there.
+	-- Seconds flown now: runs on from the last known position.
 	---@param now number
 	---@return number
 	function Progress:Elapsed(now)
@@ -569,7 +559,7 @@ local Visualization do
 		return min(self.elapsed + min(now - self.elapsedAt, self.positioned and RUN_ON or RUN_ON_FIRST), self.flight.duration)
 	end
 
-	-- The seconds the flight has gone on by the clock, if it has begun.
+	-- Seconds by the clock, nil before takeoff.
 	---@param now number
 	---@return number?
 	function Progress:Clock(now)
@@ -578,8 +568,8 @@ local Visualization do
 		end
 	end
 
-	-- Moves what is shown up to where we are, never back unless the position says we were well ahead.
-	-- If we asked to stop and are still flying well past it, the stop came too late for that node (`missed`): the game lands at the next taxi node instead, which is where the stop is for now, and the flight goes on as it was if that is the last one.
+	-- Moves what is shown up to where we are, never back unless well ahead.
+	-- `missed`: flying well past the stop; the game lands at the next taxi node instead.
 	---@param now number
 	---@return number shown
 	---@return boolean missed
@@ -599,12 +589,12 @@ local Visualization do
 			end
 		end
 		if target >= self.shown or self.shown - target > 1 then
-			self.shown = target -- a little ahead of where we are it waits for it
+			self.shown = target -- when a little ahead, wait
 		end
 		return self.shown, missed
 	end
 
-	-- The time left as the bar shows it. Before the first position is known it is the one of the simulation, from where the bar has run to.
+	-- Before the first position, counted from where the bar has run to.
 	---@param now number
 	---@return number seconds
 	function Progress:SecondsLeft(now)
@@ -617,7 +607,7 @@ local Visualization do
 		return max((self.flight and self.flight.duration or 0) - self.shown, 0)
 	end
 
-	-- The checkpoint a stop would land at, the next taxi node, if it is not the last (which we land at anyway).
+	-- The next taxi node, unless it is the last.
 	---@return number? index
 	function Progress:NextStop()
 		local checkpoints = self.checkpoints
@@ -635,7 +625,7 @@ local Visualization do
 	function Progress:SetStop(index)
 		local checkpoint = self.checkpoints and self.checkpoints[index]
 		if checkpoint then
-			-- we land at the taxi node, which is later than where the bar shows it where the flight cuts the corner to fly past it
+			-- landTime is later than the notch where the flight cuts the corner
 			self.stopAt, self.stopIndex = checkpoint.landTime, index
 		end
 	end
@@ -644,7 +634,7 @@ local Visualization do
 		self.stopAt, self.stopIndex = nil, nil
 	end
 
-	-- The part of the bar that was flown when we land, all of it unless we asked to stop.
+	-- Fraction of the bar flown at landing.
 	---@return number
 	function Progress:Landed()
 		return self.stopAt and self.flight and self.stopAt / self.flight.duration or 1
@@ -656,7 +646,7 @@ local Visualization do
 		return self.elapsed >= checkpoint.time
 	end
 
-	-- When the flight was at the last taxi node it has passed (not counting the start).
+	-- Time of the last taxi node passed, not counting the start.
 	---@return number seconds
 	function Progress:Passed()
 		local passed = 0
@@ -673,13 +663,13 @@ local Visualization do
 	-- MARK: Widgets
 	--
 
-	local STOP_COLOR = { 1, 0.82, 0 } -- the yellow of the stop text in the tooltip of the notches
-	local INTERPOLATION = Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.ExponentialEaseOut -- the smoothing of the status bar, nothing on a client without it
+	local STOP_COLOR = { 1, 0.82, 0 } -- yellow of the stop text in tooltips
+	local INTERPOLATION = Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.ExponentialEaseOut -- nil on clients without it
 
-	local activeMode ---@type VisualizationMode? The mode the flight that is going on (or the last one) began with.
-	local example ---@type number? When the example was shown, nothing if it is not.
-	local exampleLeft = 0 -- the seconds left of the example last time, to tell when it begins again
-	local editing = false -- if the Edit Mode is open, which is when the example is shown whenever there is no real flight
+	local activeMode ---@type VisualizationMode? Of the current or last flight.
+	local example ---@type number? When the example was shown.
+	local exampleLeft = 0 -- to tell when the example restarts
+	local editing = false -- Edit Mode is open
 
 	Visualization = {}
 
@@ -688,37 +678,36 @@ local Visualization do
 		return mode and MODES[mode] and mode or "stopwatch"
 	end
 
-	-- The bar and what is on it. `bar:Create` makes all of it together, so while `bar.frame` exists so does the rest and the code that runs with a frame does not nil-check them.
-	-- The ones that can be missing (the atlas textures of the spark and the flash) are nilable, and are checked where they are used.
+	-- `bar:Create` makes all of it at once: with `bar.frame` the rest exists, only spark and flash are optional.
 	---@class VisualizationBar
 	---@field public frame? VisualizationFrame
 	---@field public fill StatusBar
 	---@field public label FontString
-	---@field public delta FontString How far the flight is from the simulation when debugging, beside the bar so it does not move the time.
-	---@field public destination FontString Where the flight goes, above the bar.
-	---@field public isOff boolean If the delta is shown, which it stays at until the flight is close to the simulation again so it does not come and go.
-	---@field public clockNotch VisualizationNotch The notch of the clock, when debugging.
-	---@field public spark? Texture The edge of the fill, not there without the atlases.
-	---@field public sparkGlow? Texture The glow behind it.
-	---@field public flash? Texture The flash as we land, not there without the atlases.
+	---@field public delta FontString Debug: seconds off the simulation, beside the bar.
+	---@field public destination FontString
+	---@field public isOff boolean If the delta is shown, with hysteresis.
+	---@field public clockNotch VisualizationNotch Debug only.
+	---@field public spark? Texture Atlas skin only.
+	---@field public sparkGlow? Texture
+	---@field public flash? Texture Atlas skin only.
 	---@field public flashAnim? AnimationGroup
-	---@field public flashToken number Tells the hiding that waits for the flash if it is still the one that should happen.
-	---@field public done Texture What is flown of the route up to the last taxi node we passed.
-	---@field public cut Texture What is left of the bar after the taxi node we land at when we ask to stop, it is not flown.
-	---@field public stopMarker VisualizationNotch Where that is, a notch of its own that tells about the landing when it is hovered.
+	---@field public flashToken number Invalidates a pending hide after the flash.
+	---@field public done Texture Flown up to the last passed taxi node.
+	---@field public cut Texture The unflown rest after a requested stop.
+	---@field public stopMarker VisualizationNotch Where a requested stop lands.
 	---@field public notches VisualizationNotch[]
 	---@field public hovered? VisualizationNotch The notch the tooltip is shown for.
 	---@field public hoveredAt number `GetTime()` when the tooltip was made.
 	local bar = { isOff = false, flashToken = 0, notches = {}, hoveredAt = 0 }
 
-	-- The time left as the bar and its tooltips show it, rounded up so it does not say 00:00 for the last second of the flight.
+	-- Rounded up: no 00:00 during the last second.
 	---@param seconds number
 	---@return string
 	local function TimeLeftText(seconds)
 		return TTL.GameAPI.FormatDuration(ceil(seconds), true)
 	end
 
-	-- The seconds the flight has gone on by the clock, for the clock notch and the delta beside the bar, which are only there when debugging once the flight is going (nothing otherwise).
+	-- Seconds by the clock, only when debugging.
 	---@return number?
 	local function ClockSeconds()
 		if SV:GetOption("debug") then
@@ -730,19 +719,18 @@ local Visualization do
 	-- MARK: Moving the bar
 	--
 
-	local SNAP_CENTER = 15 -- how close to the middle of the screen (in pixels, horizontally or vertically) the bar is pulled to it
-	local SNAP_STEP = 10 -- the pixels the bar moves in anywhere else
+	local SNAP_CENTER = 15 -- pixels from the screen middle (per axis) where the bar snaps to it
+	local SNAP_STEP = 10 -- pixels per step elsewhere
 
-	-- Lets the bar be dragged with shift held, and snaps it to the middle of the screen or to steps. What is part of the bar (its frame and its notches) is attached, so it can be dragged from any of them.
-	-- Without shift they take no clicks, only the hovering for the tooltips, so what is behind them gets the clicks.
+	-- Shift-drag moves the bar from its frame or any notch. Without shift they only take hover, clicks pass through.
 	---@class VisualizationMover
 	---@field public target? Frame What moves.
 	---@field public regions Frame[] What it can be dragged from.
-	---@field public clickable boolean If they take clicks, which is only while shift is held so it can be dragged.
-	---@field public drag? { cursorX: number, cursorY: number, x: number, y: number } Where the cursor and the bar were as the dragging began, the bar is `x` and `y` from the middle of the screen.
+	---@field public clickable boolean Only while shift is held.
+	---@field public drag? { cursorX: number, cursorY: number, x: number, y: number } Cursor and bar offset from the screen middle at drag start.
 	local mover = { regions = {}, clickable = false }
 
-	---@param value number How far from the middle of the screen the bar is on one axis.
+	---@param value number Offset from the screen middle on one axis.
 	---@return number
 	local function Snap(value)
 		if abs(value) < SNAP_CENTER then
@@ -751,38 +739,35 @@ local Visualization do
 		return floor(value / SNAP_STEP + 0.5) * SNAP_STEP
 	end
 
-	-- The cursor position accounting for UI scale.
+	-- Cursor position in UI units.
 	local function GetCursor()
 		local x, y = GetCursorPosition()
 		local scale = UIParent:GetEffectiveScale()
 		return x / scale, y / scale
 	end
 
-	-- Keeps the tooltips working, but disables intercepting the clicks.
+	-- Hover always, clicks only with shift.
 	---@param region Frame
 	function mover:Apply(region)
 		region:SetMouseMotionEnabled(true)
 		region:SetMouseClickEnabled(self.clickable)
 	end
 
-	-- Takes mouse input on the region, which is then part of what the bar can be dragged from.
 	---@param region Frame
 	function mover:Enable(region)
 		region:EnableMouse(true)
 		self:Apply(region)
 	end
 
-	-- What it can be dragged from.
 	---@param region Frame
 	function mover:Attach(region)
 		self.regions[#self.regions + 1] = region
 		region:RegisterForDrag("LeftButton")
 		region:SetScript("OnDragStart", function() self:Start() end)
 		region:SetScript("OnDragStop", function() self:Stop() end)
-		self:Enable(region) -- last, as setting the drag up can turn the clicks back on
+		self:Enable(region) -- last: setting up the drag can turn clicks back on
 	end
 
-	-- Drag start writes the origin of the frame with additional data.
 	function mover:Start()
 		local target = self.target
 		if not target or not IsShiftKeyDown() then
@@ -794,7 +779,6 @@ local Visualization do
 		self.drag = { cursorX = cursorX, cursorY = cursorY, x = centerX - parentX, y = centerY - parentY }
 	end
 
-	-- The bar follows the cursor while dragging with snapping support.
 	function mover:Follow()
 		local drag, target = self.drag, self.target
 		if not drag or not target then
@@ -807,7 +791,6 @@ local Visualization do
 		target:SetPoint("CENTER", UIParent, "CENTER", x, y)
 	end
 
-	-- Drag end stores the final position in the user options.
 	function mover:Stop()
 		local target = self.target
 		if not self.drag or not target then
@@ -819,7 +802,6 @@ local Visualization do
 		SV:SetOption("bar", { point, relativePoint, x, y })
 	end
 
-	-- The click-state follows shift, unless the user is already dragging the frame.
 	function mover:Update()
 		local shift = IsShiftKeyDown() or self.drag ~= nil
 		if shift ~= self.clickable then
@@ -835,27 +817,27 @@ local Visualization do
 	-- MARK: Notches
 	--
 
-	-- A notch of the bar: a mark at a place on it. The taxi nodes of the route and the clock are the same, with a mark that lights up as it is hovered, and the flare for when we pass it.
+	-- A mark on the bar for a taxi node or the clock.
 	---@class VisualizationNotch : Frame
-	---@field public track StatusBar What it is placed along.
-	---@field public tooltip fun(self: VisualizationNotch) What its tooltip is made of.
-	---@field public checkpoint TaxiTimerLib-1.0_FlightCheckpoint The taxi node the notch is at.
-	---@field public number number The place of the taxi node in the route.
-	---@field public passed boolean If the flight has passed the taxi node, so the flash plays once.
+	---@field public track StatusBar
+	---@field public tooltip fun(self: VisualizationNotch)
+	---@field public checkpoint TaxiTimerLib-1.0_FlightCheckpoint
+	---@field public number number Place of the taxi node in the route.
+	---@field public passed boolean So the flare plays once.
 	---@field public line Texture
 	---@field public highlight? Texture
 	---@field public flare? Texture
 	---@field public flareAnim? AnimationGroup
 	local Notch = {}
 
-	-- Puts it on the bar, `x` pixels from its start.
+	-- `x` pixels from the start of the bar.
 	---@param x number
 	function Notch:Place(x)
 		self:ClearAllPoints()
 		self:SetPoint("CENTER", self.track, "LEFT", x, 0)
 	end
 
-	-- Makes the mark dim (for the taxi nodes we will not reach) or as it was.
+	-- Dimmed: a taxi node we will not reach.
 	---@param dimmed boolean
 	function Notch:Dim(dimmed)
 		self.line:SetAlpha(dimmed and 0.3 or 1)
@@ -868,18 +850,16 @@ local Visualization do
 		end
 	end
 
-	-- It is the taxi node of the route at `number`, which the flight `passed` or not.
 	---@param checkpoint TaxiTimerLib-1.0_FlightCheckpoint
 	---@param number number
 	---@param numCheckpoints number
-	---@param passed boolean The flash is for the ones we pass from here on.
+	---@param passed boolean Only later passes flare.
 	function Notch:SetCheckpoint(checkpoint, number, numCheckpoints, passed)
 		self.checkpoint, self.number, self.passed = checkpoint, number, passed
-		self.line:SetShown(number > 1 and number < numCheckpoints) -- the ends of the bar are where the flight starts and lands, so they only have the tooltip
+		self.line:SetShown(number > 1 and number < numCheckpoints) -- the ends only have the tooltip
 	end
 
-	-- Flashes once as the flight passes it.
-	---@param elapsed number The seconds of the flight flown.
+	---@param elapsed number Flight seconds flown.
 	function Notch:Pass(elapsed)
 		if self.checkpoint and not self.passed and self:IsShown() and elapsed >= self.checkpoint.time then
 			self.passed = true
@@ -919,7 +899,7 @@ local Visualization do
 				GameTooltip:AddLine("Landing before reaching this location.", 0.8, 0.8, 0.8)
 			elseif flown < checkpoint.time then
 				GameTooltip:AddLine(format("Reached in %s", TimeLeftText(checkpoint.time - flown)), 0.8, 0.8, 0.8)
-				-- once a stop is asked for the notch of where we land says so, the others do not offer it again
+				-- only offered until a stop is asked for
 				if not stopIndex and TaxiRequestEarlyLanding and self.number < #checkpoints and (self.number == 2 or checkpoints[self.number - 1].time <= flown) then
 					GameTooltip:AddLine("Request Stop: land at this Flight Master.", STOP_COLOR[1], STOP_COLOR[2], STOP_COLOR[3])
 				end
@@ -928,7 +908,7 @@ local Visualization do
 		GameTooltip:Show()
 	end
 
-	-- the tooltip of the notch that is where we land after asking to stop, which is later than the taxi node on the bar where the flight cuts the corner to fly past it
+	-- Tooltip of where a requested stop lands.
 	---@param self VisualizationNotch
 	local function StopTooltip(self)
 		local checkpoint = self.checkpoint
@@ -938,7 +918,6 @@ local Visualization do
 		local flown = progress:Elapsed(GetTime())
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:AddLine(NodeName(checkpoint), 1, 1, 1)
-		-- the same lines as the other notches, with the time of landing and the confirmation of the stop
 		local landsAt = progress.stopAt or checkpoint.landTime
 		if flown < landsAt then
 			GameTooltip:AddLine(format("Reached in %s", TimeLeftText(landsAt - flown)), 0.8, 0.8, 0.8)
@@ -947,7 +926,6 @@ local Visualization do
 		GameTooltip:Show()
 	end
 
-	-- the tooltip of the notch of the clock, which tells how far the flight is from the simulation
 	---@param self VisualizationNotch
 	local function ClockTooltip(self)
 		local flown = progress:Clock(GetTime())
@@ -969,9 +947,9 @@ local Visualization do
 	local TEXT_FONT = "SystemFont_Shadow_Med2"
 	local TEXT_FONT_OUTLINE = "SystemFont_Outline_Med2"
 
-	-- Makes a notch along the fill of the bar, `parent` being the bar which is not `bar.frame` yet as the first notch is made while the bar is being created.
+	-- `parent` is passed: `bar.frame` is not set yet while the bar is created.
 	---@param parent Frame
-	---@param tooltip fun(self: VisualizationNotch) What the tooltip of the notch is made of.
+	---@param tooltip fun(self: VisualizationNotch)
 	---@param level number
 	---@return VisualizationNotch
 	function bar:CreateNotch(parent, tooltip, level)
@@ -997,7 +975,6 @@ local Visualization do
 		return notch
 	end
 
-	-- Makes the bar and everything on it, once.
 	---@return VisualizationFrame
 	function bar:Create()
 		if self.frame then
@@ -1020,14 +997,13 @@ local Visualization do
 		self.fill:SetValue(0)
 		skin.Fill(self.fill)
 
-		-- what is drawn over the fill
 		local overlay = CreateFrame("Frame", nil, f)
 		overlay:SetAllPoints()
 		overlay:SetFrameLevel(self.fill:GetFrameLevel() + 2)
 
 		self.spark, self.sparkGlow, self.flash, self.flashAnim = skin.Overlay(f, self.fill, overlay)
 
-		-- the time is in a frame above everything else on the bar, so a taxi node or the notch of the clock passing it does not cover it
+		-- above everything else: a passing notch must not cover the time
 		local text = CreateFrame("Frame", nil, f)
 		text:SetAllPoints()
 		text:SetFrameLevel(f:GetFrameLevel() + 20)
@@ -1042,10 +1018,10 @@ local Visualization do
 		self.destination:SetTextColor(1, 1, 1)
 		self.destination:SetWordWrap(false) -- a name that does not fit is cut short
 
-		-- where the simulation says we are when the flight is going by the clock alone, to compare with where we are going by our position
+		-- debug: where the clock alone says we are
 		self.clockNotch = self:CreateNotch(f, ClockTooltip, overlay:GetFrameLevel() + 6)
 
-		-- asking to stop lands us at the next taxi node, so the rest of the bar is dimmed and a marker is where we land
+		-- a requested stop dims the rest of the bar and marks where we land
 		self.cut = overlay:CreateTexture(nil, "ARTWORK", nil, -1)
 		self.cut:SetTexture(WHITE_TEXTURE)
 		self.cut:SetVertexColor(0, 0, 0, 0.6)
@@ -1053,7 +1029,7 @@ local Visualization do
 		self.stopMarker = self:CreateNotch(f, StopTooltip, overlay:GetFrameLevel() + 6)
 		self.stopMarker.line:SetVertexColor(STOP_COLOR[1], STOP_COLOR[2], STOP_COLOR[3], 1)
 
-		-- what is flown of the route up to the last taxi node we passed, cut off where that is the way the experience bar cuts off what it predicts
+		-- flown up to the last passed taxi node, cut off like the experience bar's prediction
 		self.done = skin.Done(self.fill)
 		self.done:SetPoint("TOPLEFT", self.fill, "TOPLEFT")
 		self.done:SetPoint("BOTTOMLEFT", self.fill, "BOTTOMLEFT")
@@ -1074,7 +1050,7 @@ local Visualization do
 		return f
 	end
 
-	-- How far along the bar the given seconds of the flight are, in pixels.
+	-- Pixels along the bar for flight seconds.
 	---@param seconds number
 	---@return number
 	function bar:X(seconds)
@@ -1085,7 +1061,7 @@ local Visualization do
 		return min(max(seconds / info.duration, 0), 1) * self.fill:GetWidth()
 	end
 
-	-- Empties the bar at once, without the easing of the status bar (it would slide down from where the last flight ended).
+	-- At once: easing would slide down from where the last flight ended.
 	function bar:Empty()
 		self.fill:SetValue(0)
 		if self.fill.SetToTargetValue then
@@ -1093,7 +1069,6 @@ local Visualization do
 		end
 	end
 
-	-- Hides the bar, empty so it is empty again when it is shown for the next flight.
 	function bar:Hide()
 		if not self.frame then
 			return
@@ -1102,7 +1077,7 @@ local Visualization do
 		self:Empty()
 	end
 
-	-- Lays the bar out for a flight: what the last one left is taken away and, with `notches`, a notch is put at each taxi node of the route.
+	-- Clears what the last flight left; with `notches`, puts one at each taxi node.
 	---@param frame VisualizationFrame
 	---@param checkpoints TaxiTimerLib-1.0_FlightCheckpoint[]
 	---@param notches boolean
@@ -1125,7 +1100,6 @@ local Visualization do
 		end
 
 		if notches then
-			-- a notch at each taxi node of the route, the first is where we start and the last is where we land
 			local numCheckpoints = #checkpoints
 			for i = 1, numCheckpoints do
 				local notch = self.notches[i]
@@ -1142,8 +1116,8 @@ local Visualization do
 		end
 	end
 
-	-- What the bar shows of a stop that was asked for: the end of the bar is dimmed, a marker shows where we land, and the notches after it are dimmed.
-	---@param seconds number When in the flight we land.
+	-- Dims the bar and the notches after the stop, and marks where we land.
+	---@param seconds number Flight seconds at landing.
 	---@param index number The checkpoint we land at.
 	function bar:MarkStop(seconds, index)
 		local x = self:X(seconds)
@@ -1163,7 +1137,7 @@ local Visualization do
 		end
 	end
 
-	-- Takes back the dimmed end of the bar and the marker of the stop.
+	-- Undoes `MarkStop`.
 	function bar:ClearStopMarks()
 		if self.cut then
 			self.cut:Hide()
@@ -1174,19 +1148,19 @@ local Visualization do
 		end
 	end
 
-	-- What is filled, as the part of the flight. Before the flight has begun it stays empty and does not ease.
+	-- Before takeoff it stays empty and does not ease.
 	---@param fraction number
 	---@param started boolean
 	function bar:SetFill(fraction, started)
 		if started then
-			-- the status bar eases to the value by itself, a jump in position is a quick slide
+			-- the status bar eases by itself: a jump in position is a quick slide
 			self.fill:SetValue(fraction, INTERPOLATION)
 		else
 			self:Empty()
 		end
 	end
 
-	-- The spark is at the edge of what is drawn of the fill, which is not always the value it was given as it eases to it.
+	-- The spark follows the drawn edge of the fill, which eases to its value.
 	---@param fraction number
 	---@param started boolean
 	function bar:SetSpark(fraction, started)
@@ -1194,7 +1168,7 @@ local Visualization do
 		if not spark then
 			return
 		end
-		-- the spark stays inside the bar, the glow behind it is as long as it is and what is outside the bar is cut off by the frame it is in, with the border over the cut
+		-- the spark stays inside the bar
 		local width = fill:GetWidth()
 		local drawn = started and fill.GetInterpolatedValue and fill:GetInterpolatedValue() or fraction -- where the fill is, not where it is going
 		local x = min(max(drawn * width, 4), width - 4)
@@ -1202,9 +1176,8 @@ local Visualization do
 		spark:SetPoint("CENTER", fill, "LEFT", x, 0)
 	end
 
-	-- The clock notch and the delta beside the bar, when debugging: how many seconds the flight is behind (+) or ahead (-) of the simulation, which is how far the red notch is from the end of the fill.
-	-- The notch is only red when the flight is off from the simulation, as the number beside the bar is.
-	---@param clock? number The seconds the flight has gone on by the clock, nothing when they are not shown.
+	-- Debug: `behind` is seconds behind (+) or ahead (-) of the simulation; the notch is red while the delta shows.
+	---@param clock? number Seconds by the clock, nil to hide.
 	---@param behind? number
 	function bar:SetClock(clock, behind)
 		local notch = self.clockNotch
@@ -1225,17 +1198,16 @@ local Visualization do
 		end
 	end
 
-	-- Where the flight goes.
 	---@param text string
 	function bar:SetDestination(text)
 		self.destination:SetText(text)
 	end
 
-	local TEXT_GAP = 4 -- pixels between the bar and a text above or below it, and between the texts
+	local TEXT_GAP = 4 -- pixels between the bar and a text outside it, and between texts
 	local TEXT_INSET = 6 -- pixels from the end of the bar to a text on it
-	local TEXT_BELOW_TRIM = 3 -- pixels removed below the bar (to keep roughly the same distance as when placed above)
+	local TEXT_BELOW_TRIM = 3 -- pixels less below the bar, to look as far as above
 
-	-- A text can be in any of nine places: above the bar (`TOPLEFT`, `TOP`, `TOPRIGHT`), on it (`LEFT`, `CENTER`, `RIGHT`) or below it (`BOTTOMLEFT`, `BOTTOM`, `BOTTOMRIGHT`).
+	-- Nine places: above the bar (`TOP*`), on it, or below it (`BOTTOM*`).
 	---@param point FramePoint
 	---@return "above"|"inside"|"below" row
 	---@return "LEFT"|"RIGHT"|"" side
@@ -1245,7 +1217,7 @@ local Visualization do
 		return row, side
 	end
 
-	-- Puts a text in a place, `offset` pixels further out from the bar if it is above or below it.
+	-- `offset`: pixels further out when above or below the bar.
 	---@param frame Frame The bar.
 	---@param text FontString
 	---@param point FramePoint
@@ -1264,7 +1236,7 @@ local Visualization do
 		end
 	end
 
-	-- Puts the time and the destination where the player wishes. If they are in the same place they share it: above or below the bar one is over the other with the time next to the bar, and on the bar they are side by side with the destination first.
+	-- In the same place the texts share it: stacked off the bar (time nearest), side by side on it (destination first).
 	---@param frame Frame The bar.
 	function bar:PlaceTexts(frame)
 		local timer, destination = self.label, self.destination
@@ -1277,7 +1249,7 @@ local Visualization do
 		local row, side = SplitPoint(timerPoint)
 		if not (SV:GetOption("timer") and SV:GetOption("destination") and timerPoint == destinationPoint) then
 			PlaceText(frame, destination, destinationPoint, 0)
-			-- on the same row as the time and to one side of it, a long name ends at the time
+			-- same row, other side: a long name ends at the time
 			local destinationRow, destinationSide = SplitPoint(destinationPoint)
 			if SV:GetOption("timer") and SV:GetOption("destination") and destinationRow == row and destinationSide ~= "" and destinationSide ~= side then
 				local edge = row == "above" and "BOTTOM" or row == "below" and "TOP" or ""
@@ -1319,7 +1291,7 @@ local Visualization do
 		end
 	end
 
-	-- The tooltip of the notch the cursor is on is made again now and then, as what it says changes as we fly.
+	-- Remade now and then: what it says changes in flight.
 	---@param now number
 	function bar:RefreshTooltip(now)
 		local notch = self.hovered
@@ -1328,15 +1300,15 @@ local Visualization do
 		end
 	end
 
-	-- The flight ended: the bar fills as far as we flew if we landed, flashes and goes, otherwise it goes at once.
-	---@param landedAt number The part of the bar we flew.
+	-- If we landed the bar fills as far as we flew and flashes before it hides.
+	---@param landedAt number Fraction of the bar flown.
 	---@param landed boolean
 	function bar:Finish(landedAt, landed)
 		self.flashToken = self.flashToken + 1
 		if landed and self.frame and self.frame:IsShown() then
 			self.fill:SetValue(landedAt)
 			if self.spark and self.sparkGlow then
-				self.spark:Hide() -- the casting bar does not show it when the cast is done
+				self.spark:Hide() -- as the casting bar does when the cast is done
 				self.sparkGlow:Hide()
 			end
 			if self.flashAnim then
@@ -1364,36 +1336,32 @@ local Visualization do
 		if type(newMode) ~= "string" or not MODES[newMode] then
 			return false
 		end
-		SV:SetOption("mode", newMode) -- a flight that is going on keeps the mode it began with, the next one uses this
+		SV:SetOption("mode", newMode) -- a flight in progress keeps the mode it began with
 		return true
 	end
 
-	-- The mode of the flight that is going on, or of the last one, as it is looked up when a flight starts so changing it does not change a flight on its way.
+	-- Fixed when a flight starts: changing the option does not change it.
 	---@return VisualizationMode
 	function Visualization:GetMode()
 		activeMode = activeMode or self:GetSavedMode()
 		return activeMode
 	end
 
-	-- If the stopwatch is used in place of the bar.
 	function Visualization:IsStopwatchEnabled()
 		local mode = self:GetMode()
 		return mode == "stopwatch"
 	end
 
-	-- If the bar is shown in place of the stopwatch.
 	---@return boolean
 	function Visualization:IsBarEnabled()
 		return self:GetMode() == "bar"
 	end
 
-	-- The stop is not asked for any more.
 	local function ClearStop()
 		progress:ClearStop()
 		bar:ClearStopMarks()
 	end
 
-	-- Lays the bar out for the flight we have, with what the player wishes to see on it.
 	---@param frame VisualizationFrame
 	local function LayOut(frame)
 		local flight = progress.flight
@@ -1405,7 +1373,6 @@ local Visualization do
 		frame:Show()
 	end
 
-	-- Lays out the bar for the flight we have.
 	function Visualization:Build()
 		if not progress.flight or not self:IsBarEnabled() then
 			bar:Hide()
@@ -1415,7 +1382,7 @@ local Visualization do
 		self:Refresh()
 	end
 
-	-- What is shown of the options changed, for the flight that is going on or for the example.
+	-- The display options changed.
 	function Visualization:Apply()
 		if not bar.frame or not progress.flight then
 			return
@@ -1427,7 +1394,7 @@ local Visualization do
 		end
 		local stopAt, stopIndex = progress.stopAt, progress.stopIndex
 		self:Build()
-		-- laying the bar out takes a stop that was asked for away, and it is still asked for
+		-- the layout cleared a stop that is still asked for
 		if stopAt and stopIndex and bar.frame:IsShown() then
 			progress:SetStop(stopIndex)
 			bar:MarkStop(stopAt, stopIndex)
@@ -1450,7 +1417,6 @@ local Visualization do
 		self:Build()
 	end
 
-	-- We are flying: the bar and the clock begin to run, both from here.
 	---@param since number
 	---@param seconds number
 	function Visualization:Shift(since, seconds)
@@ -1461,11 +1427,11 @@ local Visualization do
 		progress:Takeoff(GetTime())
 	end
 
-	-- `finished` if the flight ended by us landing, then the bar flashes before it goes.
+	-- `finished`: the flight landed, the bar flashes before it hides.
 	---@param finished? boolean
 	function Visualization:Stop(finished)
 		local wasFlying = progress.flight ~= nil
-		-- stopwatch plays a sound when it reaches zero, but if we use the bar simply play the same sound as we land
+		-- the stopwatch rings at zero; the bar plays the same sound on landing
 		if finished and wasFlying and self:IsBarEnabled() then
 			PlaySound(BAR_FULL_SOUND, "Master", true)
 		end
@@ -1488,7 +1454,7 @@ local Visualization do
 		end
 	end
 
-	-- We asked to stop: the flight ends at the next taxi node, so the rest of the bar is dimmed and a marker shows where we land.
+	-- The flight ends at the next taxi node.
 	function Visualization:RequestStop()
 		if not bar.frame or not bar.frame:IsShown() then
 			return
@@ -1503,7 +1469,7 @@ local Visualization do
 
 	---@param seconds number
 	function Visualization:SetTimeLeft(seconds)
-		-- the time left that is shown is kept up to date by `SetProgress`, so the stopwatch corrections only give it a start and do not override it
+		-- only a start: `SetProgress` keeps the time left up to date
 		progress:SetEndTime(seconds, GetTime())
 	end
 
@@ -1512,7 +1478,7 @@ local Visualization do
 		return progress:TimeLeftOfEnd(GetTime())
 	end
 
-	-- Tells where we are in the flight according to the simulation, as the seconds left of it.
+	-- `seconds` left per the simulation.
 	---@param seconds number
 	function Visualization:SetProgress(seconds)
 		progress:SetPosition(seconds, GetTime(), not self:IsStopwatchEnabled())
@@ -1564,7 +1530,7 @@ local Visualization do
 		bar:Hide()
 	end
 
-	-- The Edit Mode was opened or closed. While it is open the example is shown, but a real flight comes first, and the example is back when it has landed.
+	-- The example shows while Edit Mode is open and no real flight is going.
 	---@param on boolean
 	function Visualization:SetEditing(on)
 		editing = on
@@ -1591,10 +1557,9 @@ local Visualization do
 			progress:SetPosition(left, now, true)
 			bar.frame:SetAlpha(self:GetSavedMode() == "bar" and 1 or EXAMPLE_DIMMED)
 		end
-		-- where we are is only known every half second, so the bar goes on at the speed of the simulation until then
 		local shown, missed = progress:Advance(now)
 		if missed then
-			-- the stop came too late for that node, so the flight lands at the next one if there is one, and goes on as it was if not
+			-- the stop came too late: mark the next node, if any
 			bar:ClearStopMarks()
 			if progress.stopAt and progress.stopIndex then
 				bar:MarkStop(progress.stopAt, progress.stopIndex)
@@ -1610,7 +1575,7 @@ local Visualization do
 		bar:SetClock(clock, clock and clock - progress.elapsed)
 		bar:RefreshTooltip(now)
 		if progress.checkpoints and SV:GetOption("checkpoints") then
-			bar:SetDone(progress:Passed()) -- up to the last taxi node we passed
+			bar:SetDone(progress:Passed())
 			for _, notch in ipairs(bar.notches) do
 				notch:Pass(progress.elapsed)
 			end
@@ -1666,18 +1631,18 @@ local Timer do
 
 end
 
--- Which of the flights that are recorded are kept in the saved variables when the player does not record everything: the ones that took another time than the estimate says, the ones the estimate does not know, and the stops that were asked for.
+-- Kept when not recording everything: flights off the estimate or unknown to it, and requested stops.
 ---@class RecordKeeping
 local RecordKeeping = {}
 
-RecordKeeping.MAX_FLIGHTS = 50 -- the oldest are dropped once we keep more than this
+RecordKeeping.MAX_FLIGHTS = 50 -- the oldest are dropped beyond this
 RecordKeeping.MAX_GOSSIP_FLIGHTS = 30
 RecordKeeping.MIN_SECONDS = 5 -- seconds the flight must differ from the estimate by
 RecordKeeping.MIN_SHARE = 0.02 -- or this share of it, if that is more
-RecordKeeping.MAX_PER_ROUTE = 3 -- how many of the same route are kept, the same flight again adds nothing
-RecordKeeping.MAX_PER_ROUTE_STOPS = 6 -- the same for stops that were asked for, which say where it can no longer be done
+RecordKeeping.MAX_PER_ROUTE = 3 -- kept per route: the same flight again adds nothing
+RecordKeeping.MAX_PER_ROUTE_STOPS = 6 -- the same for requested stops: they show where a stop is too late
 
--- The seconds the flight took, going by the times that were written down, without the loading screens (the flight waits for them).
+-- Seconds flown by the recorded times, without loading screens (the flight waits for them).
 ---@param record FlightRecord
 ---@return number? seconds
 function RecordKeeping.Duration(record)
@@ -1728,47 +1693,47 @@ end
 local Recorder do
 
 	---@class FlightRecordSegment
-	---@field public first number Index in `points` of the first point of the segment.
-	---@field public last number Index in `points` of the last point of the segment.
-	---@field public distance number Yards the segment was estimated to be.
-	---@field public distance2D number Yards the segment was estimated to be as seen from above.
-	---@field public speed number Average speed the segment was estimated to be flown at.
-	---@field public override? boolean Only on old recordings, which set it for paths with a made up distance and speed. The analyzer leaves such flights out of its distance and speed checks.
+	---@field public first number Index in `points`.
+	---@field public last number Index in `points`.
+	---@field public distance number Estimated yards.
+	---@field public distance2D number The same seen from above.
+	---@field public speed number Estimated average speed.
+	---@field public override? boolean Old recordings only: made up distance and speed, left out of the analyzer's checks.
 
 	---@class FlightRecord
 	---@field public version number Format of the record.
 	---@field public addon string Version of the addon.
 	---@field public project number Game client (`WOW_PROJECT_ID`).
-	---@field public flavor? TaxiTimerLib-1.0_GameFlavor The game the flight was recorded on, named like its db file.
-	---@field public build number Game build number.
-	---@field public time number Server time when the flight was taken.
+	---@field public flavor? TaxiTimerLib-1.0_GameFlavor Named like its db file.
+	---@field public build number
+	---@field public time number Server time.
 	---@field public area? number The taxi map.
 	---@field public route number[] The taxi nodes (`TaxiNodes.ID`) of the route.
-	---@field public trips? table<number, number[]> `trips[i]` is the taxi nodes flown from `route[i]` to `route[i + 1]`, both included, where the game does not show the ones between them.
-	---@field public points number[] The path points (`TaxiPathNode.ID`) the estimate was made from, in the order they are flown.
+	---@field public trips? table<number, number[]> `trips[i]`: taxi nodes flown from `route[i]` to `route[i + 1]`, both included, where the game hides some.
+	---@field public points number[] Path points (`TaxiPathNode.ID`) of the estimate, in flight order.
 	---@field public segments FlightRecordSegment[] How the points were split up and estimated.
-	---@field public estimate number Seconds the flight was estimated to take.
-	---@field public distance number Yards the flight was estimated to be.
-	---@field public distance2D number Yards the flight was estimated to be as seen from above.
+	---@field public estimate number Estimated seconds.
+	---@field public distance number Estimated yards.
+	---@field public distance2D number The same seen from above.
 	---@field public speed number Average speed of the estimate.
 	---@field public areaSpeed number Speed used for the taxi map.
-	---@field public speedModifier? number What every speed was multiplied by for spells that make the flight path mount faster or slower.
+	---@field public speedModifier? number Multiplier on every speed, from spells that change the taxi mount's speed.
 	---@field public delay number Seconds of stops along the paths.
 	---@field public delayIncluded boolean If the stops were part of the estimate.
-	---@field public swapAxis? boolean If x and y of our position had to be swapped to match the points when looking for the nearest point.
+	---@field public swapAxis? boolean If x and y of our position were swapped to match the points.
 	---@field public clicked number `GetTime()` when the flight was picked. The times below are seconds since then.
-	---@field public lastGround? number When we were last seen waiting for the flight to start.
-	---@field public firstTaxi? number When we were first seen on the flight.
-	---@field public lastTaxi? number When we were last seen on the flight.
-	---@field public landed? number When we were first seen having ended the flight.
-	---@field public loading? number Seconds of loading screens during the flight, which the flight waited out.
-	---@field public early? number When we asked to land early at the next taxi node. The flight then ends before the destination so it does not compare to the estimate.
-	---@field public samples number[][] What was seen while on the flight as `{ seconds since clicked, x, y, z, map, speed, stopwatch, remaining, point }`. The position and map are what `UnitPosition` returned. The speed is what `GetUnitSpeed` returned. The stopwatch is the seconds the stopwatch had left. The remaining is the yards we think are left. The point is the index in `points` of the point nearest to us.
+	---@field public lastGround? number Last seen waiting to take off.
+	---@field public firstTaxi? number First seen on the flight.
+	---@field public lastTaxi? number Last seen on the flight.
+	---@field public landed? number First seen off the flight.
+	---@field public loading? number Seconds of loading screens, which the flight waits out.
+	---@field public early? number When we asked to land early; such a flight does not compare to the estimate.
+	---@field public samples number[][] `{ seconds since clicked, x, y, z, map, speed, stopwatch left, yards left, nearest index in points }`; x, y, z, map from `UnitPosition`.
 
 	local RECORD_VERSION = 1
-	local RECORD_MAX_FLIGHTS = 200 -- the oldest flights are dropped once we have more than this
-	local RECORD_SEARCH_AHEAD = 8 -- amount of points ahead of where we are that we look at to find the point nearest to us
-	local RECORD_LOST_DISTANCE = 500 -- yards away from the points near us before we look at all the points ahead
+	local RECORD_MAX_FLIGHTS = 200 -- the oldest are dropped beyond this
+	local RECORD_SEARCH_AHEAD = 8 -- points ahead searched for the nearest
+	local RECORD_LOST_DISTANCE = 500 -- yards off the near points before all points ahead are searched
 
 	---@class RecorderFlight
 	---@field public info TaxiTimerLib-1.0_FlightInfo
@@ -1785,7 +1750,7 @@ local Recorder do
 	---@param x number
 	---@param y number
 	---@param mapID? number
-	---@param shared? table<number, boolean> The maps that share their positions with `mapID`.
+	---@param shared? table<number, boolean> Maps sharing positions with `mapID`.
 	---@return number? index, number distanceSq
 	local function GetNearestPoint(points, first, last, x, y, mapID, shared)
 		local nearest ---@type number?
@@ -1805,7 +1770,7 @@ local Recorder do
 		return nearest, nearestDistance
 	end
 
-	-- Returns the index of the point nearest to us among the points ahead of where we were last.
+	-- The nearest point ahead of where we were last.
 	---@param flight RecorderFlight
 	---@param x number
 	---@param y number
@@ -1821,7 +1786,7 @@ local Recorder do
 		end
 		local shared = mapID and flight.info.shared[mapID] or nil
 		if record.swapAxis == nil then
-			-- the first time we make sure our position and the points agree on what is x and what is y
+			-- once: do our position and the points agree on x and y
 			local _, distance = GetNearestPoint(points, 1, numPoints, x, y, mapID, shared)
 			local _, swapDistance = GetNearestPoint(points, 1, numPoints, y, x, mapID, shared)
 			record.swapAxis = swapDistance < distance
@@ -1851,7 +1816,7 @@ local Recorder do
 		for i = 1, #info.nodes do
 			route[i] = info.nodes[i].nodeID
 		end
-		-- the taxi nodes the game does not show that the route passes (the ones it flew through that are phased out or never shown), so the flight can be worked out again the same way
+		-- route taxi nodes the game does not show, to work the flight out again
 		local trips ---@type table<number, number[]>?
 		for index, trip in pairs(info.trips) do
 			trips = trips or {}
@@ -1942,9 +1907,8 @@ local Recorder do
 		}
 	end
 
-	-- we asked to land early, which ends the flight at the next taxi node
-	-- on the last leg that is the destination, so the flight is no different and it is not marked
-	-- the last leg begins where we land at the last taxi node before it, which is later than where the bar shows that taxi node where the flight cuts the corner to fly past it, and a stop asked for in between is the one that tells where it can no longer be
+	-- Marks an early landing, unless on the last leg (it ends at the destination anyway).
+	-- The last leg begins at `landTime` of the node before it, later than its notch.
 	function Recorder:RequestStop()
 		local flight = current
 		if not flight or not flight.record.firstTaxi or flight.record.early then
@@ -1952,7 +1916,7 @@ local Recorder do
 		end
 		local checkpoints = TTL.GetFlightCheckpoints(flight.info)
 		local flown = GetTime() - flight.record.clicked - flight.record.firstTaxi - (flight.record.loading or 0)
-		-- the last taxi node before the destination that can be landed at, the ones that are only passed (a tunnel) are not
+		-- the last node before the destination that can be landed at (not transit)
 		for i = #checkpoints - 1, 2, -1 do
 			if not checkpoints[i].transit then
 				if flown < checkpoints[i].landTime then
@@ -1963,7 +1927,6 @@ local Recorder do
 		end
 	end
 
-	-- a loading screen held the flight
 	---@param seconds number
 	function Recorder:Loading(seconds)
 		local record = current and current.record
@@ -1972,7 +1935,7 @@ local Recorder do
 		end
 	end
 
-	-- called once the flight has ended, or if we gave up waiting for it to start
+	-- called when the flight ended, or never started
 	function Recorder:Stop()
 		local flight = current
 		current = nil
@@ -1992,8 +1955,8 @@ local Recorder do
 
 end
 
--- While recording, an option that we do not know a flight for may still put the player on a taxi. We can not tell which option it was,
--- but we know the choices of the window and the ones made, so when the player is on a taxi soon after, it is written down for later review.
+-- An option we know no flight for can still put the player on a taxi: then the window's options
+-- and the recent choices are written down for review, as we can not tell which one did it.
 ---@class GossipDiscovery
 local GossipDiscovery do
 
@@ -2021,17 +1984,17 @@ local GossipDiscovery do
 	---@field public addon string Version of the addon.
 	---@field public project number Game client (`WOW_PROJECT_ID`).
 	---@field public build number Game build number.
-	---@field public time number Server time when we saw the player on the flight.
-	---@field public faction? string Faction of the player.
-	---@field public npcType? "creature"|"object" What the player talked to.
+	---@field public time number Server time when seen on the flight.
+	---@field public faction? string
+	---@field public npcType? "creature"|"object"
 	---@field public npcID? number
 	---@field public npcName? string
-	---@field public options GossipOptionRecord[] The options of the window the choice was made in.
-	---@field public choices GossipChoiceRecord[] The options chosen in the last minute, the last one is the most likely to be the one that put the player on the flight.
-	---@field public takeoffDelay number Seconds from the last choice to when we saw the player on the flight.
-	---@field public start GossipPlace Where the player was when we saw them on the flight.
-	---@field public duration? number Seconds the player was on the flight. Only missing on the first versions, which kept it before it ended.
-	---@field public landing? GossipPlace Where the player was when we saw the flight end.
+	---@field public options GossipOptionRecord[] Of the window the choice was made in.
+	---@field public choices GossipChoiceRecord[] Of the last minute; the last is the likeliest cause.
+	---@field public takeoffDelay number Seconds from the last choice to being seen on the flight.
+	---@field public start GossipPlace Where the player was first seen on the flight.
+	---@field public duration? number Seconds on the flight; missing in the first versions.
+	---@field public landing? GossipPlace Where the flight was seen to end.
 
 	---@class GossipNPC
 	---@field public type? "creature"|"object"
@@ -2041,15 +2004,15 @@ local GossipDiscovery do
 	---@class GossipDiscoveryChoice : GossipOptionRecord
 	---@field public at number `GetTime()` when it was chosen.
 
-	---What is known when an option is chosen, before we know if it puts the player on a flight.
+	---What is known when an option is chosen.
 	---@class GossipFlightDraft
-	---@field public npc GossipNPC Who the player talked to.
-	---@field public options GossipOptionRecord[] The options of the window.
-	---@field public choices GossipDiscoveryChoice[] The options chosen in the last minute, the last one is the one that was just chosen.
+	---@field public npc GossipNPC
+	---@field public options GossipOptionRecord[] Of the window.
+	---@field public choices GossipDiscoveryChoice[] Of the last minute, ending with this one.
 
-	local DISCOVERY_MAX_ENTRIES = 100 -- the oldest are dropped once we have more than this
-	local DISCOVERY_TRAIL_SIZE = 5 -- the last choices that are kept
-	local DISCOVERY_TRAIL_SECONDS = 60 -- how long a choice is kept
+	local DISCOVERY_MAX_ENTRIES = 100 -- the oldest are dropped beyond this
+	local DISCOVERY_TRAIL_SIZE = 5 -- choices kept
+	local DISCOVERY_TRAIL_SECONDS = 60 -- seconds a choice is kept
 
 	local trail = {} ---@type GossipDiscoveryChoice[]
 
@@ -2074,10 +2037,9 @@ local GossipDiscovery do
 		}
 	end
 
-	-- Remember the choice of an option, and what is known of it.
-	---@param option GossipOptionUIInfo The option that was chosen.
-	---@param npc GossipNPC Who the player talked to.
-	---@param options GossipOptionUIInfo[] The options of the window.
+	---@param option GossipOptionUIInfo
+	---@param npc GossipNPC
+	---@param options GossipOptionUIInfo[] Of the window.
 	function GossipDiscovery:Choose(option, npc, options)
 		local now = GetTime()
 		local choice = DescribeOption(option) --[[@as GossipDiscoveryChoice]]
@@ -2099,7 +2061,7 @@ local GossipDiscovery do
 		return { npc = npc, options = described, choices = { unpack(trail) } }
 	end
 
-	-- The player is on the taxi that the choice led to, so it is the start of the record.
+	-- The player is on the taxi: starts the record.
 	---@param draft GossipFlightDraft
 	---@param now number
 	function GossipDiscovery:Board(draft, now)
@@ -2130,9 +2092,9 @@ local GossipDiscovery do
 		return record
 	end
 
-	-- The flight has ended, so the record is kept.
+	-- The flight ended: keeps the record.
 	---@param record GossipFlightRecord
-	---@param seconds number How long the player was on the flight.
+	---@param seconds number On the flight.
 	function GossipDiscovery:Land(record, seconds)
 		record.duration = Round(seconds, 2)
 		record.landing = GetPlayerPlace()
@@ -2149,46 +2111,42 @@ local GPS do
 
 	local LANDING_SOUND = 34089 -- when you dismount the taxi
 
-	local TAXI_MAX_MAP_CHANGE = 30 -- seconds we wait for a flight to carry on after it left the taxi on its way to another map (the game takes us off the taxi while the next map loads)
-	local TAXI_MAX_MAP_CHANGE_DISTANCE = 100 -- yards we must be away from the destination for the flight to be on its way to another map and not have ended
-	local TAXI_WARMUP = 30 -- seconds a flight that was asked for can wait for us to get on the taxi before we let it go (the game refuses it if we are in combat, too far away or already flying, or lagging, or other conditions which don't say so)
-	local DISCOVERY_WARMUP = 10 -- the same for a gossip option that we do not know a flight for, most of them are not
-	local DISCOVERY_LANDING = 5 -- seconds we are off the taxi before a flight that we do not know the destination of is over (we can not tell if it is changing map)
+	local TAXI_MAX_MAP_CHANGE = 30 -- seconds off the taxi a flight can be while the next map loads
+	local TAXI_MAX_MAP_CHANGE_DISTANCE = 100 -- yards from the destination beyond which leaving the taxi is a map change
+	local TAXI_WARMUP = 30 -- seconds to wait for the taxi; the game refuses silently (combat, range, lag)
+	local DISCOVERY_WARMUP = 10 -- the same for an unknown gossip option, most are not flights
+	local DISCOVERY_LANDING = 5 -- seconds off the taxi before an unknown flight is over (a map change can not be told)
 
-	local TAXI_TIME_CORRECT = true -- if we wish to change the stopwatch time based on our movement and dynamic speed (if false, uses the original calculation and keeps the timer as-is during the flight)
-	local TAXI_TIME_CORRECT_INTERVAL = 2 -- adjusts the timer X amount of times during flight to better calculate actual arrival time (some taxi paths slow down at start, or speed up eventually, this causes some seconds differences, this aims to counter that a bit)
-	local TAXI_TIME_CORRECT_IGNORE = 5 -- amount of seconds we need to be wrong, before adjusting the timer
+	local TAXI_TIME_CORRECT = true -- correct the stopwatch from movement and speed; false keeps the first estimate
+	local TAXI_TIME_CORRECT_INTERVAL = 2 -- corrections per flight (paths that start slow or speed up shift the arrival)
+	local TAXI_TIME_CORRECT_IGNORE = 5 -- seconds the timer must be off before it is adjusted
 
-	local TAXI_TIME_CORRECT_MUTE_UPDATES = false -- mute the mid-flight updates
-	local TAXI_TIME_CORRECT_MUTE_SUMMARY = false -- mute the end-of-flight summary
+	local TAXI_TIME_CORRECT_MUTE_UPDATES = false
+	local TAXI_TIME_CORRECT_MUTE_SUMMARY = false
 
-	-- How far into the flight the next correction of the timer is made, and how much the corrections have changed it.
 	---@class GPSTimeCorrection
-	---@field public progress number The distance left at which the next correction is made.
-	---@field public chunk number The distance between the corrections.
-	---@field public adjustments number The seconds the timer was changed by in all.
+	---@field public progress number Distance left at the next correction.
+	---@field public chunk number Distance between corrections.
+	---@field public adjustments number Total seconds the timer was changed by.
 
-	-- The classes of the flights that are followed, `Flight` or `Discovery`.
 	---@alias GPSKind GPSFlight|GPSDiscovery
 
-	-- A flight that is followed on every tick of the GPS. It is warming up until we are on the taxi, then it is going on until we are off it.
-	-- What is the same for the flights we know the route of and the ones we do not is decided here, and what is not is done by the flight.
+	-- A flight followed on every GPS tick: warming up until on the taxi, going until off it.
 	---@class GPSTracker
 	---@field public ticker FunctionContainer
-	---@field public wasOnTaxi boolean If we got on the taxi, which is when the flight is going on.
+	---@field public wasOnTaxi boolean
 	---@field public waitingOnTaxi number `GetTime()` when the flight was asked for.
-	---@field public warmup number Seconds the flight can wait for us to get on the taxi before we let it go.
-	---@field public lastOnTaxi? number `GetTime()` when we were last seen on the flight.
+	---@field public warmup number Seconds to wait for the taxi.
+	---@field public lastOnTaxi? number `GetTime()` last seen on the flight.
 	---@field public Fly fun(self: GPSTracker) We are on the taxi.
 	---@field public Land fun(self: GPSTracker) The flight has ended.
 	---@field public Discard fun(self: GPSTracker) The flight did not begin.
 	---@field public Shift fun(self: GPSTracker, since: number, seconds: number, timeLeft?: number) A loading screen held the flight.
-	---@field public IsChangingMap fun(self: GPSTracker): boolean If we are off the taxi because the flight is on its way to another map, and not because it ended.
-	---@field public YieldsTo fun(self: GPSTracker, kind: GPSKind): boolean If the flight is let go while it waits for the taxi when a flight of the kind is asked for.
+	---@field public IsChangingMap fun(self: GPSTracker): boolean Off the taxi on the way to another map, not landed.
+	---@field public YieldsTo fun(self: GPSTracker, kind: GPSKind): boolean If a waiting flight gives way to one of the kind.
 	local Tracker = {}
 	Tracker.__index = Tracker
 
-	-- The flight is followed from a timer.
 	function Tracker:Start()
 		self.ticker = C_Timer.NewTicker(0.5, function()
 			self:Tick()
@@ -2204,7 +2162,7 @@ local GPS do
 	-- We asked to land early.
 	function Tracker:RequestEarlyLanding() end
 
-	-- A loading screen from `since` held the flight for `seconds`: the times set before it move on by them, as if it never happened.
+	-- A loading screen held the flight: shift the times set before it.
 	---@param since number
 	---@param seconds number
 	function Tracker:Shift(since, seconds)
@@ -2214,12 +2172,11 @@ local GPS do
 		end
 	end
 
-	-- A flight is let go for a flight of any kind, unless it says otherwise.
+	-- By default a waiting flight gives way to any other.
 	function Tracker:YieldsTo()
 		return true
 	end
 
-	-- Ticks are called from a timer to regularly update our state.
 	function Tracker:Tick()
 		if UnitOnTaxi("player") then
 			self:Fly()
@@ -2229,34 +2186,34 @@ local GPS do
 				self:Discard()
 			end
 		elseif self:IsChangingMap() then
-			self:Pause() -- the flight carries on once the next map has loaded
+			self:Pause() -- it carries on once the next map has loaded
 		else
 			self:Land()
 		end
 	end
 
-	-- The flight that was asked for. It shows while it goes on, and it is recorded.
+	-- A flight with a known route: shown and recorded.
 	---@class GPSFlight : GPSTracker
 	---@field public areaID? number The taxi map.
 	---@field public info TaxiTimerLib-1.0_FlightInfo
-	---@field public travelScale number The yards of the flight for each yard of it seen from above, on average.
-	---@field public flown2D number The yards flown as seen from above, which is what our position tells.
-	---@field public distance number The yards left of the flight.
+	---@field public travelScale number Average flight yards per yard seen from above.
+	---@field public flown2D number Yards flown seen from above, as our position tells.
+	---@field public distance number Yards left.
 	---@field public timeCorrection? GPSTimeCorrection
 	---@field public stopwatchSet boolean If the timer was started at least once.
-	---@field public lastTick? number `GetTime()` of the last tick we were on the flight.
-	---@field public lastX? number Where we were on the last tick, nothing if it does not compare to where we are (going from one map to another).
+	---@field public lastTick? number `GetTime()` of the last tick on the flight.
+	---@field public lastX? number Position at the last tick, nil when it does not compare (map change).
 	---@field public lastY? number
-	---@field public lastMapID? number The map we were on when last seen on the flight.
-	---@field public earlyLanding? boolean If we asked to land early at the next taxi node.
+	---@field public lastMapID? number
+	---@field public earlyLanding? boolean
 	local Flight = setmetatable({}, { __index = Tracker })
 	Flight.__index = Flight
 
-	local flight ---@type GPSTracker? The flight that is going on.
+	local flight ---@type GPSTracker?
 
 	GPS = {}
 
-	-- Returns the speed we fly at, but never less than the flight is flown at (the speed of its taxi map, network or taxi node) as it is lower while taking off and landing.
+	-- Never less than the flight's own speed: we are slower while taking off and landing.
 	---@param areaID? number
 	---@param info TaxiTimerLib-1.0_FlightInfo
 	---@return number
@@ -2295,7 +2252,6 @@ local GPS do
 		return self
 	end
 
-	-- Checks if we left the taxi because the flight is changing to the map of its destination, and not because the flight ended.
 	---@return boolean
 	function Flight:IsChangingMap()
 		if self.earlyLanding or not self.lastOnTaxi or not self.lastMapID then
@@ -2305,18 +2261,18 @@ local GPS do
 		if not destination or destination.map == self.lastMapID or GetTime() - self.lastOnTaxi >= TAXI_MAX_MAP_CHANGE then
 			return false
 		end
-		-- the game can be on a map of its own that shares its positions with the map of the points (like Tanaan Jungle and Draenor), so being on another map than the destination does not tell us that we are not there yet
-		-- where we were last seen does, and it does not drift like the distance we think is left
+		-- the game can be on its own map sharing positions with the points' map, so the map does not tell;
+		-- where we were last seen does, and does not drift like the distance left
 		local x, y = self.lastX, self.lastY
 		if not x or not y then
 			return self.distance > TAXI_MAX_MAP_CHANGE_DISTANCE
 		end
 		local dx, dy = destination.x - x, destination.y - y
-		local sx, sy = destination.x - y, destination.y - x -- our position can have x and y the other way around
+		local sx, sy = destination.x - y, destination.y - x -- our x and y can be swapped
 		return min(dx * dx + dy * dy, sx * sx + sy * sy) > TAXI_MAX_MAP_CHANGE_DISTANCE * TAXI_MAX_MAP_CHANGE_DISTANCE
 	end
 
-	-- The yards flown since the last tick: seen from above (`flat`) from where we were and are, or by speed and time in instances where there is no position.
+	-- Yards since the last tick: by position (`flat`, seen from above), or by speed in instances (no position).
 	---@param x? number
 	---@param y? number
 	---@param mapID? number
@@ -2324,7 +2280,7 @@ local GPS do
 	---@return boolean? flat
 	function Flight:Step(x, y, mapID)
 		local lastMapID = self.lastMapID
-		-- going from one map of the points to another the positions do not compare, but a map the points are not on shares its positions with the map they are on, and so do two maps the flight flies between
+		-- positions do not compare across maps of the points unless they share them
 		local info = self.info
 		if mapID and lastMapID and mapID ~= lastMapID and info.maps[mapID] and info.maps[lastMapID] and not (info.shared[mapID] and info.shared[mapID][lastMapID]) then
 			self.lastX = nil
@@ -2337,8 +2293,8 @@ local GPS do
 		end
 	end
 
-	-- Checks if the timer is to be corrected now, which is at each of the distances the flight is divided in (and then only if it is off by enough to be worth it).
-	---@param timeLeft number The time left the simulation gives.
+	-- True at each correction distance when the timer is off by enough.
+	---@param timeLeft number Per the simulation.
 	---@return boolean
 	function Flight:CorrectTime(timeLeft)
 		local correction = self.timeCorrection
@@ -2352,7 +2308,7 @@ local GPS do
 		end
 		if self.stopwatchSet then
 			correction.adjustments = correction.adjustments + difference
-			-- announce the stopwatch time adjustments if significant enough to be noteworthy, and if we have more than just one interval (we then just summarize at the end)
+			-- with one interval the summary at the end says it
 			if not TAXI_TIME_CORRECT_MUTE_UPDATES and TAXI_TIME_CORRECT_INTERVAL > 1 then
 				print("Expected arrival time adjusted by |cffFFFFFF%d seconds|r.", abs(difference))
 			end
@@ -2360,14 +2316,14 @@ local GPS do
 		return true
 	end
 
-	-- Takes the yards flown from what is left of the flight and tells the bar and the timer how long it is to go.
+	-- Takes the yards flown off what is left and updates the bar and the timer.
 	---@param step number
-	---@param flat boolean If the yards are as seen from above.
+	---@param flat boolean Yards seen from above.
 	---@param speed number The speed we fly at.
 	function Flight:Advance(step, flat, speed)
 		local info = self.info
 		if flat then
-			-- the path tells how many yards of the flight that is, where it climbs or dives it is more
+			-- the path gives the flight yards for that: more where it climbs or dives
 			self.flown2D = self.flown2D + step
 			self.distance = TTL.GetFlightDistanceLeft(info, self.flown2D)
 		else
@@ -2377,23 +2333,21 @@ local GPS do
 		if self.distance <= 0 or speed <= 0 then
 			return
 		end
-		-- the time left goes by the speed of each stretch that is left, and if the whole flight is at one speed also by how much faster than expected we fly
+		-- by the speed of each stretch left; a one-speed flight also by how much faster we fly
 		local timeLeft = TTL.GetFlightTimeLeft(info, self.distance)
 		Visualization:SetProgress(timeLeft)
 		if not info.dynamicSpeed then
 			timeLeft = timeLeft * info.areaSpeed / speed
 		end
 		local correct = self:CorrectTime(timeLeft)
-		-- set or override the stopwatch based on time correction mode
-		-- a stopwatch that ran out before we landed is only started again if there is a good while left, or
-		-- it would start over and ring again and again as we come in to land
+		-- a stopwatch that ran out only restarts with a good while left, or it would ring again and again
 		if not info.donotadjustarrivaltime and (correct or not self.stopwatchSet or timeLeft > TAXI_TIME_CORRECT_IGNORE) then
 			Timer:Start(timeLeft, correct)
 		end
 		self.stopwatchSet = true
 	end
 
-	-- We got on the taxi, so the flight is real: the bar and the timer begin.
+	-- On the taxi, so the flight is real.
 	function Flight:Board()
 		self.wasOnTaxi = true
 		Visualization:Start(self.info)
@@ -2402,7 +2356,6 @@ local GPS do
 		end
 	end
 
-	-- We are on the taxi: the bar runs, and where we are tells how far we got since the last tick.
 	function Flight:Fly()
 		if not self.wasOnTaxi then
 			self:Board()
@@ -2423,10 +2376,8 @@ local GPS do
 		self.lastX, self.lastY, self.lastMapID = x, y, mapID
 	end
 
-	-- The flight has ended: the recording is saved, the time we were off is told, and the timer stops.
 	function Flight:Land()
 		Recorder:Stop()
-		-- announce the time adjustments, if any
 		local correction = self.timeCorrection
 		if not TAXI_TIME_CORRECT_MUTE_SUMMARY and correction then
 			local adjusted = abs(correction.adjustments)
@@ -2441,7 +2392,6 @@ local GPS do
 		FlashClientIcon(true)
 	end
 
-	-- The flight did not begin.
 	function Flight:Discard()
 		Recorder:Stop()
 		self.ticker:Cancel()
@@ -2458,7 +2408,7 @@ local GPS do
 
 	---@param since number
 	---@param seconds number
-	---@param timeLeft? number What the timer showed when the loading screen began.
+	---@param timeLeft? number The timer when the loading screen began.
 	function Flight:Shift(since, seconds, timeLeft)
 		Tracker.Shift(self, since, seconds)
 		if self.lastTick and self.lastTick <= since then
@@ -2468,18 +2418,18 @@ local GPS do
 			Visualization:Shift(since, seconds)
 			Recorder:Loading(seconds)
 		end
-		-- the timer ran on through the loading screen, so it is set back to what it showed
+		-- the timer ran on through the loading screen
 		if self.stopwatchSet and timeLeft and timeLeft > 0 then
 			Timer:Start(timeLeft, true)
 		end
 	end
 
-	-- a flight we know the route of is only let go for another one, and not for a gossip option that may not put us on a flight at all
+	-- a known flight only gives way to another one, not to a gossip option that may be no flight
 	function Flight:YieldsTo(kind)
 		return kind == Flight
 	end
 
-	-- asking to land early ends the flight at the next taxi node, which can be on a map before the one of the destination
+	-- the next taxi node can be on a map before the destination's
 	function Flight:RequestEarlyLanding()
 		self.earlyLanding = true
 		Recorder:RequestStop()
@@ -2494,11 +2444,11 @@ local GPS do
 		end)
 	end
 
-	-- A flight that a gossip option put us on, which we do not know the route of. It does not show, and what we see of it is written down when it ends.
+	-- A flight a gossip option started, route unknown: not shown, written down when it ends.
 	---@class GPSDiscovery : GPSTracker
 	---@field public draft GossipFlightDraft
 	---@field public record? GossipFlightRecord Made once we are on the taxi.
-	---@field public boardedAt? number `GetTime()` when we were first seen on the flight.
+	---@field public boardedAt? number `GetTime()` first seen on the flight.
 	local Discovery = setmetatable({}, { __index = Tracker })
 	Discovery.__index = Discovery
 
@@ -2526,7 +2476,7 @@ local GPS do
 		self.lastOnTaxi = now
 	end
 
-	-- we do not know where the flight goes, so we can only wait a while to see if we are back on the taxi
+	-- destination unknown: wait a while to see if we are back on the taxi
 	function Discovery:IsChangingMap()
 		return GetTime() - (self.lastOnTaxi or 0) < DISCOVERY_LANDING
 	end
@@ -2545,8 +2495,8 @@ local GPS do
 		flight = nil
 	end
 
-	-- Takes the place of the flight that is there for a new flight, if it allows it. The only one that does not is a flight that is going on, the ones that are waiting for the taxi are let go (if they yield to it) and one that ended is landed.
-	---@param kind GPSKind The class of the new flight.
+	-- Makes room for a new flight: a waiting one gives way, an ended one lands, one in the air stays.
+	---@param kind GPSKind
 	---@return boolean replaced If the new flight can begin.
 	local function Replace(kind)
 		if flight then
@@ -2567,7 +2517,7 @@ local GPS do
 	local loadingSince ---@type number? When the loading screen began.
 	local loadingTimeLeft ---@type number? What the timer showed then.
 
-	-- The flight waits while the game loads, so the time of a loading screen is left out of it.
+	-- The flight waits while the game loads: loading time is left out.
 	---@param shown boolean
 	function GPS:OnLoadingScreen(shown)
 		if shown then
@@ -2600,10 +2550,10 @@ local GPS do
 		flight = Flight.New(areaID, info)
 	end
 
-	-- An option was chosen that we do not know a flight for, and if it puts us on one it is written down.
-	---@param option GossipOptionUIInfo The option that was chosen.
-	---@param npc GossipNPC Who the player talked to.
-	---@param options GossipOptionUIInfo[] The options of the window.
+	-- An unknown option was chosen: written down if it puts us on a flight.
+	---@param option GossipOptionUIInfo
+	---@param npc GossipNPC
+	---@param options GossipOptionUIInfo[]
 	function GPS:Discover(option, npc, options)
 		if not SV:GetOption("record") and not SV:GetOption("collect") then
 			return
@@ -2625,10 +2575,10 @@ local State do
 	---@class TaxiButton : Button
 	---@field public taxiNodeData TaxiNodeInfo
 
-	-- we utilize the library to keep track of the taxi map state (we just have to hook it up and call the API that updates the state)
+	-- the library keeps the taxi map state
 	State = setmetatable({}, { __index = function(_, key) return TTL.GameAPI.TaxiMap[key] end }) ---@type State
 
-	-- The taxi node the player points at or takes, nothing if the flight path is not reachable.
+	-- Nothing if the flight path is not reachable.
 	---@param node? TaxiNodeInfo
 	function State:Select(node)
 		self.to = node
@@ -2647,7 +2597,7 @@ local State do
 		end
 	end
 
-	-- Where two taxi nodes of the route have no path between them: the ways there that the data has, and which of the taxi nodes in between the game shows.
+	-- For route nodes with no path between them: the trips the data has and which nodes the game shows.
 	---@param route TaxiTimerLib-1.0_TaxiRouteNode[]
 	---@param shown table<number, boolean>
 	---@return string[] lines
@@ -2692,7 +2642,7 @@ local State do
 		return TTL.GameAPI.GetFlightInfoToNode(self.to)
 	end
 
-	-- Test all destinations if we properly detect a path, if not we'll report it in the chat.
+	-- Debug: reports the destinations without full flight information.
 	function State:TestMap()
 		local from = self.from
 		if not from then
@@ -2757,7 +2707,6 @@ local State do
 		self:ButtonTooltip()
 	end
 
-	-- The player took a taxi node.
 	---@param slotIndex number
 	function State:OnTakeTaxiNode(slotIndex)
 		self:Update()
@@ -2768,12 +2717,10 @@ local State do
 		end
 	end
 
-	-- We track flight requests through the API.
 	hooksecurefunc("TakeTaxiNode", function(slotIndex)
 		State:OnTakeTaxiNode(slotIndex)
 	end)
 
-	-- Update the state when the taxi map open event fires.
 	local frame = CreateFrame("Frame")
 	RegisterFrameEvent(frame, "TAXIMAP_OPENED")
 	frame:SetScript("OnEvent", function()
@@ -2823,9 +2770,9 @@ local SettingsUI do
 	---@field kind "dropdown"|"checkbox"
 	---@field name string
 	---@field tooltip string
-	---@field options? { value: string, text: string }[] What can be chosen, for a dropdown.
-	---@field barOnly? boolean If it is for the bar, so it is only there while the bar is what flights are shown as.
-	---@field under? string The option that has to be on for this one to be there.
+	---@field options? { value: string, text: string }[] For a dropdown.
+	---@field barOnly? boolean Only shown in bar mode.
+	---@field under? string The option that must be on for this one to show.
 
 	---@type { value: FramePoint, text: string }[]
 	local Positions = {
@@ -2914,14 +2861,13 @@ local SettingsUI do
 		return SV:GetOption("mode") == "bar"
 	end
 
-	-- If an option is there: the ones for the bar only while the bar is shown, and the ones under another option only while that is on.
 	---@param option SettingsUIOption
 	---@return boolean
 	local function IsShown(option)
 		return (not option.barOnly or IsBar()) and (not option.under or SV:GetOption(option.under) == true)
 	end
 
-	-- If other options come and go with this one, so the dialog has to be drawn again when it changes.
+	-- The dialog is redrawn when such an option changes.
 	---@param key string
 	---@return boolean
 	local function HasOptionsUnder(key)
@@ -3172,9 +3118,7 @@ end
 ---@class GossipFlight
 local GossipFlight do
 
-	-- Manual database over gossip options and what flight they represent.
-	--
-	-- The `gossipOptionID` is mapped to an `{ fromAreaId, fromId, toAreaId, toId }` entry.
+	-- Gossip options that are flights: `gossipOptionID` to `{ fromAreaId, fromId, toAreaId, toId }`.
 	---@type table<TaxiTimerLib-1.0_GameFlavor, table<number, { [1]: number, [2]: number, [3]: number, [4]: number }?>?>
 	local GossipToFlightDB = {
 		[TTL.FLAVOR.mainline] = {
@@ -3207,7 +3151,7 @@ local GossipFlight do
 		end
 	end
 
-	-- The flight a gossip option puts the player on, if it is one, and the taxi map it starts from.
+	-- The flight of a gossip option, if it is one, and the taxi map it starts from.
 	---@param gossipOptionID? nosecret<number>
 	---@return number? fromAreaId
 	---@return TaxiTimerLib-1.0_FlightInfo? info
@@ -3363,8 +3307,7 @@ local GossipFlight do
 end
 
 -- TaxiTimerAPI
--- This is a global legacy variable that you may continue to use.
--- You may also use the `LibStub("TaxiTimerLib-1.0")` approach instead.
+-- Legacy global, still supported. `LibStub("TaxiTimerLib-1.0")` offers the same.
 ---@class TaxiTimerAPI
 _G.TaxiTimerAPI = {
 	GetNodeFromSlotIndex = function(...) return TTL.GameAPI.GetNodeFromSlotIndex(...) end,

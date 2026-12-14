@@ -1,12 +1,9 @@
--- Runs the tests of the addon, each of them runs code of the addon with a stand-in for the game and says what failed:
---
---	lua scripts/tests/run.lua
---
--- The exit code is 1 if any of them failed. They need to be run from the Lua of the Lua language server (or any Lua 5.1 or later with `os.exit`).
+-- Runs the tests of the addon (exit code 1 if any failed): lua scripts/tests/run.lua
+-- Needs the Lua of the Lua language server, or any Lua 5.1 or later with `os.exit`.
 
 local scriptPath = arg and arg[0] or "scripts/tests/run.lua"
 local dir = scriptPath:match("^(.*)[/\\]") or "."
--- the folder of the addon is two folders up from here
+-- the addon folder is two up from here
 local root = dir:gsub("[/\\]?tests$", ""):gsub("[/\\]?scripts$", "")
 if dir == "." then
 	root = "../.."

@@ -1,4 +1,4 @@
--- Runs the check against the baseline for one game only: the baseline keeps what it has for the other games, and a game that is none is refused.
+-- The baseline check for one game: the other games are kept, an unknown game is refused.
 local ROOT = (TAXITIMER_ROOT or ".") .. "/"
 
 local failures = 0

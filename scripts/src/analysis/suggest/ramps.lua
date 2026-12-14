@@ -1,6 +1,6 @@
--- How the flights of a taxi map sped up after taking off and slowed down before landing, and the `AREA_RAMPS` for it (`NETWORK_RAMPS` for the flights of a network).
+-- How flights speed up after take off and slow before landing, as `AREA_RAMPS` (`NETWORK_RAMPS` for a network).
 
-local RAMP_MIN_SECONDS = 0.25 -- seconds the flights must get closer to their estimates on average before other speeds for taking off and landing are suggested
+local RAMP_MIN_SECONDS = 0.25 -- seconds closer on average before another ramp is suggested
 
 ---@param ctx AnalysisContext
 ---@param common table
@@ -13,9 +13,9 @@ return function(ctx, common)
 
 	local ramps = {}
 
-	-- the most seen of the lists of speeds, on a tie the one the addon has now wins and then the longest
+	-- the most seen list of speeds; ties go to what the sim file has, then the longest
 	---@param groups AnalysisGroups
-	---@param now string What the sim file has.
+	---@param now string
 	---@return string?
 	local function mostSeen(groups, now)
 		local best
@@ -70,7 +70,7 @@ return function(ctx, common)
 		return format("%s on %d of %d flights%s", best == "" and "none" or best, #groups.byKey[best], total, #others > 0 and (" (" .. concat(others, "; ") .. ")") or "")
 	end
 
-	-- the speeds one flight flew a path of from the points first to last, taking off at the start of the flight or landing at the end of it
+	-- the ramp speeds one flight flew on a path it took off or landed on
 	---@param m SuggestMap
 	---@param a FlightAnalysis
 	---@param paths table<number, PathObservation>
@@ -93,7 +93,7 @@ return function(ctx, common)
 					reachesCruise = true
 				end
 			end
-			-- a path with its own speeds is left to those, and if we never got up to speed we can't tell where taking off ends and landing begins
+			-- a path with its own speeds is left to those; never up to speed, the two ramps can't be told apart
 			if not (m.sim.paths[path] or fastest > cruise) and reachesCruise then
 				if path == firstPath and flown.first == 1 then
 					local list = {}
@@ -117,7 +117,6 @@ return function(ctx, common)
 		end
 	end
 
-	-- the flights the speeds are tried on, and how the flights took off and landed
 	---@param m SuggestMap
 	---@return SuggestFlight[] tried
 	---@return AnalysisGroups takeoffs
@@ -143,7 +142,7 @@ return function(ctx, common)
 		local lib, map, sim, out = m.lib, m.key, m.sim, m.out
 		local name = sim.names.ramps
 		local ramp = sim.ramps[map] or { takeoff = {}, landing = {} }
-		-- taxi maps with speeds by the length of the stretches leave what is flown slower to those, their ramp is only what is the same on every flight
+		-- with speeds by stretch length the ramp is only what every flight shares, the rest is theirs
 		if sim.spacing[map] and #sim.spacing[map] > 0 then
 			return
 		end
@@ -152,7 +151,7 @@ return function(ctx, common)
 		if not (takeoff and landing and (takeoff ~= concat(ramp.takeoff, ", ") or landing ~= concat(ramp.landing, ", "))) then
 			return
 		end
-		-- what most flights did is not always what brings the estimates closest, so a taxi map that already has speeds for taking off and landing only gets others if they do
+		-- the most seen is not always the best fit: an existing ramp is only replaced if it is
 		local better = true
 		local candidate = { takeoff = parseSpeeds(takeoff), landing = parseSpeeds(landing) }
 		if sim.ramps[map] then
@@ -178,7 +177,7 @@ return function(ctx, common)
 		for _, list in pairs(landings.byKey) do landingTotal = landingTotal + #list end
 		if takeoffCount < 2 or landingCount < 2 or takeoffCount * 2 <= takeoffTotal or landingCount * 2 <= landingTotal then
 			out[#out + 1] = "    not sure about this one, as the flights of the taxi map do not agree on it: the paths that differ get speeds of their own"
-			return -- it is not written, so the paths are looked at with what the sim file has
+			return -- not written: the paths are looked at with what the sim file has
 		end
 		if takeoff == "" and landing == "" then
 			candidate = nil

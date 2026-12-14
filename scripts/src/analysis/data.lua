@@ -1,4 +1,4 @@
--- The taxi data of a game, as the addon has it, with the names and positions of the taxi nodes from the csv files.
+-- The taxi data of a game as the addon has it, with taxi node names and positions from the csv files.
 
 ---What the analysis modules share.
 ---@class AnalysisContext
@@ -8,7 +8,7 @@
 ---@field dir string The folder of the scripts.
 ---@field dataDir string The folder with the csv files and the recorded flights.
 ---@field root string The folder of the addon.
----@field reload? fun() Forgets the taxi data that was loaded, so the files of the addon are read again (after the sim file was changed).
+---@field reload? fun() Forgets the loaded taxi data (after the sim file was changed).
 
 ---A taxi node from the csv files.
 ---@class TaxiDataNode
@@ -26,25 +26,25 @@
 ---@field map number
 ---@field flags number
 ---@field delay number
----@field path number The path the point is on.
----@field index number The position in the path, starting at 1.
+---@field path number
+---@field index number Position in the path, from 1.
 
 ---The taxi data of a game, and the simulation of the addon for it.
 ---@class TaxiData
 ---@field client TaxiTimerLib-1.0_GameFlavor
----@field lib TaxiTimerLib-1.0 The lib for taxi data and simulation.
----@field fineSpeeds table<number, boolean> The taxi maps the flights fly speeds between the ones to the nearest 5 on.
+---@field lib TaxiTimerLib-1.0
+---@field fineSpeeds table<number, boolean> Taxi maps flown at speeds between the multiples of 5.
 ---@field nodes table<number, TaxiDataNode> By taxi node id.
----@field paths table<number, table<number, number>> `paths[from][to]` is the id of the first path between two taxi nodes, like the addon has it.
+---@field paths table<number, table<number, number>> `paths[from][to]` is the id of the first path between two taxi nodes.
 ---@field points table<number, TaxiDataPoint> By point id.
 ---@field pathPoints table<number, number[]> The point ids of each path in flight order.
----@field pathEnds table<number, { from: number, to: number }> The taxi nodes each path goes between, by path id (all of the paths, also the ones `paths` does not have as there is another between the same taxi nodes).
+---@field pathEnds table<number, { from: number, to: number }> By path id, all paths (also the ones `paths` leaves out).
 ---@field pathNames? table<number, string>
 ---@field nodeName fun(id: number): string
----@field canLand fun(id: number): boolean If a flight can start or end at the taxi node, which it can not at one that is only passed: one between two layers of the map, or one the map shows for neither faction.
+---@field canLand fun(id: number): boolean False between two layers of a map, or where the map shows it for neither faction.
 ---@field pathName fun(path: number): string?
 
----Loads the taxi data of a game, the first time it is asked for.
+---Loads the taxi data of a game, once.
 ---@alias TaxiDataLoader fun(client: TaxiTimerLib-1.0_GameFlavor, simFile?: string): TaxiData?, string?
 
 ---@param ctx AnalysisContext
@@ -55,7 +55,7 @@ return function(ctx)
 
 	local cache = {} ---@type table<string, TaxiData>
 
-	---The names and positions of the taxi nodes, the db the addon has does not have them.
+	---The db of the addon has no names or positions.
 	---@param client TaxiTimerLib-1.0_GameFlavor
 	---@return table<number, TaxiDataNode>
 	local function readNodes(client)
@@ -91,7 +91,7 @@ return function(ctx)
 			return cache[client]
 		end
 
-		-- the library of the addon with the db and sim of the game, so the simulation is the one of the addon
+		-- the library of the addon, so the simulation is the one of the addon
 		local lib, err = shim.library(ctx.root, client, { sim = simFile })
 		if not lib then
 			return nil, string.format("unable to load the %s files of the addon: %s", client, tostring(err))
@@ -122,7 +122,6 @@ return function(ctx)
 				local node = data.nodes[id]
 				return node and node.name or ("node " .. tostring(id))
 			end,
-			-- the name of each path, going by the taxi nodes it connects
 			pathName = function(path)
 				if not data.pathNames then
 					data.pathNames = {}
@@ -136,7 +135,7 @@ return function(ctx)
 			end,
 		}
 
-		-- which path is flown between two taxi nodes and the points of it are what the library says, so they are the ones of the addon
+		-- path choice and points come from the library, so they are the ones of the addon
 		local PATH = lib.DB.TAXIPATH
 		for _, chunk in ipairs(lib.DB.taxipath or {}) do
 			for _, row in ipairs(chunk) do

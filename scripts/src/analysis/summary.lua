@@ -1,14 +1,14 @@
--- The summary of the flights: each flight with how far off the simulation is, what the flights on each taxi map came to, and the flights that are still off.
+-- The summary: each flight with how far off the simulation is, each taxi map, and the flights still off.
 
 ---What the flights on a taxi map came to.
 ---@class AnalysisArea
 ---@field count number
----@field error number The seconds the estimates were off by, added up.
----@field now number The seconds the simulation is off by with the sim file as it is now, added up.
----@field replayed number The flights the simulation has an estimate for now.
+---@field error number Seconds the estimates were off by, added up.
+---@field now number Seconds the simulation is off by now, added up.
+---@field replayed number Flights the simulation has an estimate for now.
 ---@field used number The speed the estimates used.
 ---@field speeds table<number, number> The seconds flown at each speed.
----@field distance number[] How far off the estimated distance was for each flight, in percent.
+---@field distance number[] Percent the estimated distance was off, per flight.
 
 ---@class AnalysisWorst
 ---@field analysis FlightAnalysis
@@ -22,12 +22,12 @@ return function(ctx)
 	local printf = util.printf
 	local format = string.format
 
-	-- Lists every flight, and adds up what the flights of each taxi map came to and which flights are off by `worstSeconds` or more.
+	-- Lists every flight, and adds up the taxi maps and the flights off by `worstSeconds` or more.
 	---@param analyses FlightAnalysis[]
 	---@param worstSeconds number
 	---@return table<string, AnalysisArea> areas
 	---@return string[] areaOrder
-	---@return AnalysisWorst[] worst The flights the simulation is off by the most with the sim file as it is now.
+	---@return AnalysisWorst[] worst The flights off by `worstSeconds` or more now.
 	local function listFlights(analyses, worstSeconds)
 		local worst = {} ---@type AnalysisWorst[]
 		local areas = {} ---@type table<string, AnalysisArea>
@@ -115,7 +115,6 @@ return function(ctx)
 		end
 	end
 
-	-- the flights the simulation is still off by, and what makes them differ
 	---@param worst AnalysisWorst[]
 	---@param worstSeconds number
 	local function printWorst(worst, worstSeconds)

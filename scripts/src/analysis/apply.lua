@@ -1,16 +1,14 @@
--- Writes the changes the analysis suggests into the sim file of a game.
--- The suggestions are the lines that are shown (`add to NAME:    [key] = value, -- comment`), so what is written is what was shown.
+-- Writes the suggestions of the analysis into the sim file of a game.
 
----A suggestion as it is written to the sim file.
 ---@class AppliedChange
 ---@field action "add"|"change"|"remove"
 ---@field name string The table of the sim file.
 ---@field key number
 ---@field entry? string The line for the table, without the comment.
 ---@field comment? string
----@field text string The suggestion as it was shown.
+---@field text string
 
----Writes the suggestions into a sim file, and returns how many were written and the ones that were not.
+---Returns how many were written, and the suggestions that were not.
 ---@alias ApplyChanges fun(simFile: string, suggestions: string[], data: TaxiData): number, string[], string[]
 
 ---@param ctx AnalysisContext
@@ -22,10 +20,9 @@ return function(ctx)
 
 	local heldBack = dofile(ctx.dir .. "/src/analysis/held.lua")
 
-	-- how a suggestion begins: the action and the word that comes after it
+	-- the action and the word after it
 	local ACTIONS = { { "add", "to" }, { "change", "in" }, { "remove", "from" } }
 
-	-- if a line is the beginning of a suggestion
 	---@param line string
 	---@return boolean
 	local function startsSuggestion(line)
@@ -43,7 +40,7 @@ return function(ctx)
 		return (text:gsub("^%s+", ""):gsub("%s+$", ""))
 	end
 
-	-- splits the line of a suggestion into the entry and its comment, what the comment says about the flights (in brackets at its end) is left out
+	-- the note on the flights at the end of the comment (in brackets) is left out
 	---@param line string
 	---@return string entry
 	---@return string? comment
@@ -71,7 +68,7 @@ return function(ctx)
 				end
 			end
 			if action then
-				-- the line after it can say it is not sure, unless it is the next suggestion (what that one says is about that one)
+				-- the next line can say it is not sure, unless it is a suggestion of its own
 				local after = suggestions[i + 1] or ""
 				if startsSuggestion(after) then
 					after = ""
@@ -89,7 +86,7 @@ return function(ctx)
 		return changes, held
 	end
 
-	-- the lines of the table `sim.NAME = { ... }` in the sim file, as the index of its first and its last line
+	-- index of the first and last line of the table `sim.NAME = { ... }`
 	---@param lines string[]
 	---@param name string
 	---@return number? first
@@ -103,7 +100,6 @@ return function(ctx)
 					end
 				end
 			elseif line:match("^sim%." .. name .. " = {}%s*$") then
-				-- an empty table on one line is opened up
 				lines[i] = "sim." .. name .. " = {"
 				table.insert(lines, i + 1, "}")
 				return i, i + 1
@@ -152,9 +148,8 @@ return function(ctx)
 		return true
 	end
 
-	-- how the entries of a table with a table in a table for each taxi node are read from the suggestion and written
 	---@class AppliedNested
-	---@field name string The table of the sim file.
+	---@field name string
 	---@field read fun(text: string): any? What the suggestion sets, `nil` if it does not.
 	---@field show fun(value: any): string
 
@@ -190,19 +185,19 @@ return function(ctx)
 		},
 	}
 
-	-- a table with a table in a table for each taxi node (`NODE_JOINS`, `NODE_STOPS`), so all of it is written again with the changes
+	-- a table nested per taxi node is written again whole with the changes
 	---@param lines string[]
 	---@param changes AppliedChange[]
 	---@param data TaxiData
 	---@param nested AppliedNested
 	---@return number applied
-	---@return string[] written The suggestions that were written.
+	---@return string[] written
 	local function applyNested(lines, changes, data, nested)
 		local first, last = findTable(lines, nested.name)
 		if not first or not last then
 			return 0, {}
 		end
-		-- from the file, as it can have been written since the game was loaded (what another game has the same is written to it in the same pass)
+		-- from the file: it can have been written since the game was loaded
 		local chunk = compile("return {\n" .. table.concat(lines, "\n", first + 1, last - 1) .. "\n}")
 		local joins = {} ---@type table<number, table<number, table<number, any>|number>>
 		for node, fromNodes in pairs(chunk and chunk() or {}) do
@@ -249,7 +244,7 @@ return function(ctx)
 		for _, node in ipairs(util.keys(joins)) do
 			local entries = {} ---@type string[]
 			for _, from in ipairs(util.keys(joins[node])) do
-				-- all of the joins from a taxi node are in one entry, a key that is written twice would only keep the last
+				-- all joins from a taxi node in one entry: a key written twice would only keep the last
 				local ofFrom = joins[node][from]
 				if type(ofFrom) == "number" then
 					entries[#entries + 1] = format("\t\t[%d] = %s, -- %s > any", from, nested.show(ofFrom), data.nodeName(from))
@@ -281,13 +276,12 @@ return function(ctx)
 		return applied, written
 	end
 
-	-- Writes the suggestions into the sim file.
 	---@param simFile string
-	---@param suggestions string[] The suggestions as they were shown.
-	---@param data TaxiData The taxi data of the game the sim file is for.
-	---@return number applied How many changes were written.
-	---@return string[] held The suggestions that were not written, as they need more flights or a look.
-	---@return string[] written The suggestions that were written.
+	---@param suggestions string[]
+	---@param data TaxiData
+	---@return number applied
+	---@return string[] held Not written: they need more flights or a look.
+	---@return string[] written
 	return function(simFile, suggestions, data)
 		local changes, held = parse(suggestions)
 		local written = {} ---@type string[]

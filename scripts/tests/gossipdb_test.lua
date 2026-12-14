@@ -1,4 +1,4 @@
--- Runs the code that reads and writes the table of core.lua that says which flight a gossip option puts the player on, on a copy of a small file.
+-- Reads and writes the gossip flight table of core.lua, on a copy of a small file.
 local ROOT = (TAXITIMER_ROOT or ".") .. "/"
 
 local failures = 0
@@ -58,7 +58,7 @@ do
   os.remove(path)
 end
 
--- one that is in the table is not written again, and the file is not touched
+-- one already in the table is not written again, the file is untouched
 do
   local path = file("\n")
   local before = shim.readfile(path)

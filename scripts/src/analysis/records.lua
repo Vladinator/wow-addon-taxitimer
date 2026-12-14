@@ -1,4 +1,4 @@
--- The recorded flights to analyze: the ones of the saved variables, kept in the archive, and what the archive already has.
+-- The recorded flights to analyze: those of the saved variables, added to the archive, and what it already has.
 
 ---@param ctx AnalysisContext
 ---@return fun(opts: AnalysisOptions): FlightRecord[], string, GossipFlightRecord[]
@@ -9,7 +9,7 @@ return function(ctx)
 	local printf, warn = util.printf, util.warn
 	local format = string.format
 
-	-- the saved variables files to take the flights from: the one that was given, and the one of every game in the World of Warcraft folder
+	-- the saved variables file that was given, and the one of every game in the World of Warcraft folder
 	---@param opts AnalysisOptions
 	---@return string[] files
 	---@return table<string, string> labels What to call a file when the flights of it are counted.
@@ -69,7 +69,7 @@ return function(ctx)
 					end
 				end
 				if archivePath then
-					-- the flights are kept in a file of the repo, so they are still there when the saved variables are emptied
+					-- kept in a file of the repo, so they survive emptying the saved variables
 					local added, loose
 					records, added, loose = archive.merge(archivePath, flights)
 					numAdded, numLoose = numAdded + added, numLoose + loose

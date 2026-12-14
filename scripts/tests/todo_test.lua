@@ -1,4 +1,4 @@
--- Runs the code that lists the flights that would settle what the suggestions wait for, on suggestions and routes made up for it.
+-- Lists the flights that would settle what the suggestions wait for, on made up data.
 local ROOT = (TAXITIMER_ROOT or ".") .. "/"
 
 local failures = 0
@@ -24,7 +24,7 @@ end
 
 local against = "    add to PATH_SPEEDS:    [7] = { [1] = 30 }, -- a path (flight 2) (not sure about this one: flight 1 (a route) would be further off with it)"
 
--- a change a flight disagrees with: the shortest part of its route with the path in it that is not flown
+-- a change a flight disagrees with: the shortest part of its route with the unflown path in it
 do
   local items = todo.list(flights({ { 1, 2, 3, 4 }, { 2, 3 } }), { against }, {})
   check(#items == 1 and items[1].key == "PATH_SPEEDS [7]" and route(items[1]) == "1,2,3", "the path with one more taxi node of the route, as the path alone is flown")
@@ -46,7 +46,7 @@ do
   check(#items == 1 and items[1].route == nil, "and no flight where the only part left starts at one that is only passed")
 end
 
--- where the change is right about its own path the flight is off on another: that one alone, or nothing where it is flown
+-- the change is right about its own path and the flight is off on another: that one alone, or nothing if flown
 do
   local right = against:gsub("%)$", "; it is right about its own path there, path 8 is what that flight is off for)")
   local items = todo.list(flights({ { 2, 3, 5, 6 } }), { right }, {})
@@ -64,7 +64,7 @@ do
   check(#items == 0, "nothing for a suggestion that is written")
 end
 
--- a speed of a taxi node that can be the speed of its paths: a route from it past another taxi node
+-- a taxi node speed that may be the speed of its paths: a route from it past another taxi node
 do
   local line = "    add to NODE_SPEEDS:    [2] = 35, -- a taxi node (no flight from this taxi node went on past another, fly one that does)"
   local items = todo.list(flights({ { 1, 2, 3, 4 }, { 2, 3 } }), { line }, {})
@@ -80,7 +80,7 @@ do
   check(#todo.list(flights({ { 4, 5, 6 }, { 5, 6 } }), {}, { note }) == 0, "not when it is flown on its own already")
 end
 
--- the list is in an order to fly it in: a route that begins where the one before it ended, then one that begins in the zone it ended in
+-- in flying order: a route starting where the last ended, then one starting in the zone it ended in
 do
   local zones = { [1] = "A, East", [2] = "B, East", [3] = "C, West", [4] = "D, West", [5] = "E, East", [6] = "F, North" }
   local named = { client = "mainline", pathEnds = {}, nodeName = function(id) return zones[id] end }
@@ -96,7 +96,7 @@ do
   check(out:find("4. F, North -> C, West", 1, true) ~= nil, "and the rest after them")
 end
 
--- what is about less than a few seconds is not listed, only counted, unless all of it is asked for
+-- less than a few seconds is only counted, unless all is asked for
 do
   local items = todo.list(flights({ { 4, 5, 6 } }), {}, { "    path 8 (a path) is 2 sec longer than the speeds of the taxi map give, but flight 1 only flew points 3 to 8 of 10. Fly it on its own" })
   check(#items == 1 and items[1].seconds == 2, "an item has the seconds it is about")
@@ -119,7 +119,7 @@ do
 end
 
 
--- a taxi node its flights take off and land away from is one the taxi data is out of date for
+-- a taxi node its flights take off and land away from has outdated taxi data
 do
   local outdated = dofile(ROOT .. "scripts/src/analysis/outdated.lua")(ctx)
   local where = { client = "classic", points = { [1] = { x = 0, y = 0 }, [2] = { x = 1000, y = 0 }, [3] = { x = 2000, y = 0 } }, nodeName = function(id) return "node" .. id end }

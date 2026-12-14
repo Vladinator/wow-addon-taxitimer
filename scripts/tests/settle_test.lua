@@ -1,4 +1,4 @@
--- Runs the code that settles the suggestions on flights made up for it: a change is left out where a flight would be further off with it, on its paths or as a whole.
+-- Settling suggestions: a change that puts a flight further off, by path or as a whole, is left out.
 local ROOT = (TAXITIMER_ROOT or ".") .. "/"
 
 local failures = 0
@@ -42,7 +42,7 @@ local function with(lines, route)
   return seconds
 end
 
--- a flight that took the seconds, with what its paths are off by in all (the whole flight where it is not given)
+-- a flight that took `seconds`, with what its paths are off by in all (default: the whole flight)
 local function flight(index, route, seconds, pathsOff)
   return {
     index = index, incomplete = false, track = { 1, 2 }, actual = seconds, jumpTime = 0,
@@ -58,7 +58,7 @@ local function waits(line)
   return line:find(held.WORSE, 1, true) ~= nil
 end
 
--- a change that brings its flight closer and leaves the other as it is is written
+-- a change that brings its flight closer and leaves the other alone is written
 do
   local lines = { speeds }
   settle(lib, { flight(1, alone, with({ speeds = true }, alone)), flight(2, { 6, 8 }, (duration({ 6, 8 }))) }, lines, {})
@@ -72,7 +72,7 @@ do
   check(waits(lines[1]) and lines[1]:find("flight 2", 1, true) ~= nil, "a change a flight is further off with as a whole is left out, and says which flight")
 end
 
--- so does one whose paths are further off with it while the flight as a whole is not
+-- so does one whose paths are further off while the flight as a whole is not
 do
   local lines = { speeds }
   local paths = function() return sim.PATH_SPEEDS[path] and 5 or 0 end
@@ -80,7 +80,7 @@ do
   check(waits(lines[1]), "a change the paths of a flight are further off with is left out where the flight as a whole is the same")
 end
 
--- and one whose paths are closer with it while the flight as a whole is further off
+-- and one whose paths are closer while the flight as a whole is further off
 do
   local lines = { speeds }
   local paths = function() return sim.PATH_SPEEDS[path] and 0 or 5 end
@@ -88,18 +88,18 @@ do
   check(waits(lines[1]), "a change a flight is further off with as a whole is left out where its paths are closer")
 end
 
--- the speeds of a path and its speeds of taking off and landing are left out together
+-- a path's speeds and its take-off and landing speeds are left out together
 do
   local lines = { speeds, ramps }
   local both = with({ speeds = true, ramps = true }, alone)
-  -- the flight that passes does not land on the path, so only the speeds make it further off
+  -- the passing flight does not land on the path: only the speeds make it further off
   check(math.abs(with({ ramps = true }, passing) - duration(passing)) < 0.01, "the flight that passes is not changed by the landing")
   settle(lib, { flight(1, alone, both), flight(2, passing, (duration(passing))) }, lines, {})
   check(waits(lines[1]), "the speeds a flight is further off with are left out")
   check(waits(lines[2]), "and the speeds of taking off and landing of the same path with them")
 end
 
--- the entries of a network do nothing without its speed, so they are left out with it
+-- network entries do nothing without its speed, so they are left out with it
 do
   local towers = { 84, 85 } -- the towers of the Eastern Plaguelands are a network
   local speed = "    add to NETWORK_SPEEDS:    [84] = 60, -- a network"

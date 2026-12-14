@@ -1,9 +1,7 @@
--- The taxi nodes that were only ever passed through.
--- Some taxi nodes are on the way between two taxi maps and are not places to fly from or to (Old Loamm Road between Zaralek Cavern and Ohn'ahran Plains is one): every flight that has one of them in its route flies past it, and none starts or ends there.
--- A path that starts or ends at one can not be flown on its own, so what is asked of the flights for those paths is different, and they are not suggested to be flown.
--- Flights alone do not tell them from taxi nodes that are places to fly from but that nobody started a flight at yet, so a taxi node also has to have a path to or from a taxi node with the same name on another taxi map, which is how the game joins two taxi maps.
+-- The taxi nodes only ever passed through: between two taxi maps, not places to fly from or to.
+-- To tell them from taxi nodes nobody started at yet, one needs a path to a same-named node on another taxi map.
 
-local MIN_PASSES = 2 -- how many flights must have flown past a taxi node, and none started or ended there, for it to count
+local MIN_PASSES = 2 -- flights that must have passed a taxi node, none starting or ending there, for it to count
 
 ---The name of a taxi node without the name of where it is.
 ---@param name string
@@ -12,7 +10,7 @@ local function baseName(name)
 	return (name:match("^([^,]+)")) or name
 end
 
----The taxi nodes that flights only passed through, with how many flights passed them. The flights are all of one game.
+---The taxi nodes flights only passed through, with how many passed them. All flights are of one game.
 ---@param analyses FlightAnalysis[]
 ---@return table<number, number> transit
 return function(analyses)
@@ -20,7 +18,7 @@ return function(analyses)
 	local ended = {} ---@type table<number, boolean>
 	for _, a in ipairs(analyses) do
 		local route = a:flownNodes()
-		-- a flight that was asked to land early ended at a taxi node that is not the last of its route
+		-- a flight asked to land early did not end at the last taxi node of its route
 		if #route >= 2 and not a.record.early then
 			ended[route[1]] = true
 			ended[route[#route]] = true
@@ -34,7 +32,7 @@ return function(analyses)
 		return transit
 	end
 	local data = analyses[1].data
-	-- the game files say so for the tunnels between two layers of a map, whatever they are named and however often they were flown
+	-- the game files say so for the tunnels between two layers of a map
 	for id in pairs(data.nodes) do
 		if data.lib.IsTransitNode(id) then
 			transit[id] = passed[id] or 0

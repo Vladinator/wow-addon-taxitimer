@@ -3,16 +3,16 @@
 ---What was asked for on the command line.
 ---@class AnalysisOptions
 ---@field file? string The saved variables file.
----@field wowDir? string The World of Warcraft folder, to look for the saved variables of every game in.
+---@field wowDir? string The World of Warcraft folder, searched for the saved variables of every game.
 ---@field wanted table<number, boolean> The flights to show the details of.
 ---@field all boolean
 ---@field speeds boolean
 ---@field suggest boolean
 ---@field joins boolean
 ---@field client? TaxiTimerLib-1.0_GameFlavor The game to use instead of the one the flights were recorded on.
----@field only? TaxiTimerLib-1.0_GameFlavor Only the flights recorded on this game are looked at.
----@field routine boolean All of what is done after flying, one after the other: write the changes, check and keep the baseline, audit, and say what is left.
----@field audit boolean Make the entries of the sim files again from the flights and list what differs, in place of the analysis.
+---@field only? TaxiTimerLib-1.0_GameFlavor Only flights recorded on this game are looked at.
+---@field routine boolean After flying: write the changes, check and keep the baseline, audit, say what is left.
+---@field audit boolean Make the entries of the sim files again from the flights and list what differs.
 ---@field simFile? string
 ---@field coverage boolean
 ---@field mapChanges boolean List where the flights went from one map to another.
@@ -25,11 +25,11 @@
 ---@field keepSuperseded boolean
 ---@field archivePath? string The file every flight is kept in.
 ---@field apply boolean
----@field check boolean Check the simulation against the baseline, in place of the analysis.
+---@field check boolean Check the simulation against the baseline.
 ---@field updateBaseline boolean Make what the simulation does now the baseline.
 ---@field tolerance number The seconds a flight can get worse by compared to the baseline.
 ---@field baselinePath string The file the baseline is kept in.
----@field prune boolean Look at the entries of the sim file for single paths that are not needed, in place of the other suggestions.
+---@field prune boolean Look for entries for single paths that are not needed, in place of the suggestions.
 ---@field pruneMap? number Only look at the taxi map.
 ---@field worstSeconds number
 ---@field near number
@@ -167,7 +167,7 @@ return function(ctx)
 			usage(scriptPath)
 		end
 		if not opts.file and not opts.wowDir and not (opts.archivePath and shim.readfile(opts.archivePath)) then
-			usage(scriptPath) -- without saved variables the flights that were kept are analyzed, if there are any
+			usage(scriptPath) -- without saved variables the kept flights are analyzed, if any
 		end
 
 		return opts

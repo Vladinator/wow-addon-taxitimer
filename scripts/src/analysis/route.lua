@@ -1,4 +1,4 @@
--- What the simulation says about a route, for `--route=ID,ID,...`: how long the flight takes and where each taxi node of the route is on the bar, so a route can be looked at without flying it or finding a recording of it.
+-- What the simulation says about a route, for `--route=ID,ID,...`.
 
 ---@param loadData TaxiDataLoader
 ---@return fun(analyses: FlightAnalysis[], route: number[], client?: TaxiTimerLib-1.0_GameFlavor)
@@ -11,7 +11,7 @@ return function(loadData)
 		print(format(text, ...))
 	end
 
-	-- the taxi map the recorded flights that began at the first taxi node of a route were on, which the speeds of the simulation go by
+	-- the taxi map of the recorded flights from the first taxi node: the speeds of the simulation go by it
 	---@param analyses FlightAnalysis[]
 	---@param first number
 	---@return number? area
@@ -45,7 +45,7 @@ return function(loadData)
 
 	---@param analyses FlightAnalysis[]
 	---@param route number[]
-	---@param client? TaxiTimerLib-1.0_GameFlavor The game to look at, all of the games that have the route if not given.
+	---@param client? TaxiTimerLib-1.0_GameFlavor All of the games that have the route if not given.
 	return function(analyses, route, client)
 		if #route < 2 then
 			say("\n--route needs the ids of at least two taxi nodes, like --route=2,6,8")

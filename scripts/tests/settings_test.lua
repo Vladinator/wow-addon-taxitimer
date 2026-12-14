@@ -1,4 +1,4 @@
--- Runs settings.lua with a stand-in for the game and the libraries, and the saved options code of core.lua, to see what they do.
+-- settings.lua and the saved options of core.lua, with a stand-in for the game and the libraries.
 local ROOT = (TAXITIMER_ROOT or ".") .. "/"
 
 local failures = 0
@@ -246,7 +246,7 @@ do
   check(at(timer, "BOTTOMLEFT", frame, "TOPLEFT", 0, 4) and timer.justify == "LEFT", "above, at the left end")
   check(at(destination, "TOPRIGHT", frame, "BOTTOMRIGHT", 0, -1) and destination.justify == "RIGHT", "below, at the right end")
   timer, destination, frame = place("LEFT", "RIGHT")
-  -- on the same row at opposite sides the destination also ends at the time, so a long name is cut short
+  -- same row, opposite sides: the destination ends at the time, a long name is cut short
   local function endsAt(fs, point, relative, relativePoint, x)
     local p = fs.points[2]
     return #fs.points == 2 and p[1] == point and p[2] == relative and p[3] == relativePoint and p[4] == x and p[5] == 0
@@ -279,7 +279,7 @@ do
   timer, destination, frame = place("TOP", "TOP", false, true)
   check(at(timer, "BOTTOM", frame, "TOP", 0, 4) and at(destination, "BOTTOM", frame, "TOP", 0, 4), "and the other way")
 
-  -- the outline is another font of the same family, so the fonts of the language are kept
+  -- the outline is another font of the same family: the fonts of the language are kept
   timer, destination = place("CENTER", "TOP", true, true, false, false)
   check(timer.fontObject == "SystemFont_Shadow_Med2" and destination.fontObject == "SystemFont_Shadow_Med2", "without the outline the fonts are the ones with a shadow")
   timer, destination = place("CENTER", "TOP", true, true, true, false)

@@ -1,16 +1,9 @@
---[[
+-- Reads the taxi data of a game from its csv files and writes its db file and svg maps, for `launcher.lua`.
 
-Reads the taxi data of a game from its csv files, and writes the db file the addon loads for the game and svg files that show the taxi nodes and paths of each map.
-
-It is used by `launcher.lua`, and runs in Lua 5.1 and later.
-
---]]
-
-local scriptDir = (arg and arg[0] or "scripts/launcher.lua"):match("^(.*)[/\\][^/\\]*$") or "." -- this is loaded by `launcher.lua` which is in the same folder
+local scriptDir = (arg and arg[0] or "scripts/launcher.lua"):match("^(.*)[/\\][^/\\]*$") or "." -- arg[0] is `launcher.lua`
 local csv = dofile(scriptDir .. "/src/shared/csv.lua") ---@type Csv
 local util = dofile(scriptDir .. "/src/shared/util.lua") ---@type ScriptsUtil
 
----A taxi node that is drawn.
 ---@class TaxiParserNode
 ---@field label string
 ---@field x number
@@ -21,14 +14,12 @@ local util = dofile(scriptDir .. "/src/shared/util.lua") ---@type ScriptsUtil
 ---@field flags number
 ---@field color string
 
----A path between two taxi nodes.
 ---@class TaxiParserPath
 ---@field id number
 ---@field from number
 ---@field to number
 ---@field color string
 
----A point of a path that is drawn.
 ---@class TaxiParserPoint
 ---@field id number
 ---@field pathid number
@@ -40,70 +31,68 @@ local util = dofile(scriptDir .. "/src/shared/util.lua") ---@type ScriptsUtil
 
 ---The taxi nodes a taxi node has a path to.
 ---@class TaxiParserDirect
----@field destinations table<number, TaxiParserNode> By the id of the taxi node.
----@field order number[] The ids in the order they were found.
+---@field destinations table<number, TaxiParserNode> By taxi node id.
+---@field order number[] In the order found.
 
 ---What is drawn in the svg files.
 ---@class TaxiParserDrawing
 ---@field taxipath TaxiParserPath[]
 ---@field taxinodes TaxiParserNode[]
----@field taxipathnode table<number, TaxiParserPoint[]> The points of each path.
----@field taxipathnodeOrder number[] The paths in the order they are drawn.
----@field direct table<number, TaxiParserDirect> By the id of the taxi node.
+---@field taxipathnode table<number, TaxiParserPoint[]> By path.
+---@field taxipathnodeOrder number[] Paths in drawing order.
+---@field direct table<number, TaxiParserDirect> By taxi node id.
 ---@field directOrder number[]
 
----Reads the csv files of a game and writes what the addon and the svg files need.
 ---@class TaxiParser
 ---@field client string
 ---@field dir string
----@field db table<string, CsvTable> What was read, by the name of the file.
+---@field db table<string, CsvTable> By file name.
 ---@field pdb? TaxiParserDrawing
 ---@field unknownMaps? table<number, boolean>
 
 ---@class TaxiParserModule
 local taxiparser = {}
 
--- the files that are read, in the order they are written to the db file
+-- in the order they are written to the db file
 local FILES = { "taxinodes", "taxipath", "taxipathnode" }
 
--- the columns that are written to the db file, the addon relies on these (and on the order they have in the csv files)
+-- the columns written to the db file: the addon relies on them and on their csv order
 local FIELDS = {
-	taxinodes = { ID = true, Flags = true }, -- the flags are not the ones of the csv file but what the library needs to know of the taxi node, see `NODE_FLAGS`
+	taxinodes = { ID = true, Flags = true }, -- the library's own flags, see `NODE_FLAGS`
 	taxipath = { ID = true, FromTaxiNode = true, ToTaxiNode = true },
 	taxipathnode = { Loc_0 = true, Loc_1 = true, Loc_2 = true, ID = true, PathID = true, ContinentID = true, Flags = true, Delay = true },
 }
 
--- what the types of the rows of each file are called in the db file
-local LIB_NAME = "TaxiTimerLib-1.0" -- the library the db file is for, which has the types the db file is made of
+local LIB_NAME = "TaxiTimerLib-1.0" -- its types are what the db file is made of
 
 local TYPES = { TAXINODES = "TaxiNodesStruct", TAXIPATH = "TaxiPathStruct", TAXIPATHNODE = "TaxiPathNodeStruct" }
 
-local ROWS_PER_CHUNK = 8192 -- a function has a limit to how many constants it can have
+local ROWS_PER_CHUNK = 8192 -- a function can only have so many constants
 
 local format, concat = string.format, table.concat
 
 local toInt = csv.toInt
 
--- What the library needs to know about a taxi node, as the bits of the flags of the taxi nodes in the db file (and as `TAXINODEFLAGS` in it, so the library does not have the numbers).
--- The faction of a taxi node is in the first two: Alliance, Horde, neutral (both bits) or undefined (neither, there is nothing that says).
+-- What the library needs to know of a taxi node, as bits of its db flags (written as `TAXINODEFLAGS` too).
+-- The first two are the faction: both is neutral, neither undefined.
 local NODE_FLAGS = {
-	{ "ALLIANCE", 0x1 }, -- an Alliance player can use it
-	{ "HORDE", 0x2 }, -- a Horde player can use it
-	{ "HIDDEN", 0x4 }, -- the map shows it for neither faction, it is only passed on the way (or not in the game any more)
-	{ "TRANSIT", 0x10 }, -- it is where a flight goes from one layer of the map to another (the tunnels into Zaralek Cavern), which is passed and never landed at
-	{ "PASS", 0x8 }, -- a flight can pass it without landing, which it can not if it is only a start or an end, or if it is only part of the game for the players that pass its condition
+	{ "ALLIANCE", 0x1 },
+	{ "HORDE", 0x2 },
+	{ "HIDDEN", 0x4 }, -- shown for neither faction: only passed, or no longer in the game
+	{ "TRANSIT", 0x10 }, -- where a flight changes map layer: passed, never landed at
+	{ "PASS", 0x8 }, -- can be passed without landing: not if only a start or end, or only for players that pass its condition
 }
 
--- The flags of the taxi nodes in the csv files (`TaxiNodes.Flags`).
+-- `TaxiNodes.Flags` of the csv files
 local TAXI_NODE_ALLIANCE, TAXI_NODE_HORDE, TAXI_NODE_CONDITION, TAXI_NODE_END_POINT_ONLY, TAXI_NODE_MAP_LAYER_TRANSITION = 0x1, 0x2, 0x8, 0x20, 0x200
 
----How the flags of a taxi node of a game are made into `NODE_FLAGS`. The games can have their own, as the csv files of each differ.
+---Makes the csv flags of a taxi node into `NODE_FLAGS`; a game can have its own.
 ---@alias TaxiParserNodeRule fun(flags: number, mountHorde: number, mountAlliance: number): table<string, boolean>
 ---@type table<string, TaxiParserNodeRule>
 local NODE_RULES = {}
 
--- A taxi node the map shows is for the faction it is shown for (both is neutral). A taxi node the map does not show (the ones the game flies through that are phased out or never shown) is for the faction that has a mount for it (the first mount is the Horde, the second the Alliance), for both if it has both, and undefined if it has none.
--- One that is only for the players that pass its condition, or only a start or an end, is not passed.
+-- A shown taxi node is for the faction shown; a hidden one for the faction with a mount for it (Horde first).
+-- Not passed if it is only for a condition, or only a start or an end.
 function NODE_RULES.default(flags, mountHorde, mountAlliance)
 	local alliance, horde = util.hasFlag(flags, TAXI_NODE_ALLIANCE), util.hasFlag(flags, TAXI_NODE_HORDE)
 	local hidden = not alliance and not horde
@@ -119,15 +108,14 @@ function NODE_RULES.default(flags, mountHorde, mountAlliance)
 	}
 end
 
-local NETWORK_MIN_NODES = 3 -- taxi nodes the map shows that a network of its own has at the least
+local NETWORK_MIN_NODES = 3 -- shown taxi nodes a network needs
 
--- The taxi nodes that are a network of their own: no path leads from them to the other taxi nodes of their continent, which are more (the Great Eagles of the hunters
--- on the Broken Isles, the ferries of Kul Tiras). Such a network is flown by its own rules, so the db file lists them (`taxinetworks`) for the library to keep the speeds of their flights apart from those of the taxi map they are on.
--- The taxi nodes of the one faction are not a network beside those of the other, so the larger one has to be for a faction the network is for.
+-- Taxi nodes no path links to the larger rest of their continent are a network (`taxinetworks`) with its own speeds.
+-- The two factions are not networks beside each other: the larger one must be for a faction of the network.
 ---@param nodes CsvTable
 ---@param paths CsvTable
----@param shown table<number, { alliance: boolean, horde: boolean }> The taxi nodes the map shows, with who it shows them for.
----@return { id: number, nodes: number[], name: string }[] networks The taxi nodes of each, which is called by the lowest of them that the map shows and named after it and its map (the `ContinentID` of the csv file, an id of `map.db2`).
+---@param shown table<number, { alliance: boolean, horde: boolean }> Taxi nodes the map shows, and for whom.
+---@return { id: number, nodes: number[], name: string }[] networks Id is the lowest shown node, name is that node's and its map's (`ContinentID`).
 local function findNetworks(nodes, paths, shown)
 	local continent, linked, name = {}, {}, {} ---@type table<number, number>, table<number, number[]>, table<number, string>
 	local ids = {} ---@type number[]
@@ -145,7 +133,7 @@ local function findNetworks(nodes, paths, shown)
 		end
 	end
 	table.sort(ids)
-	-- the taxi nodes that paths lead between, with the taxi nodes the map shows of each on the continent most of those are on
+	-- linked taxi nodes, with the shown ones of each on the continent most of them are on
 	---@type { nodes: number[], lowest: number, count: number, continent: number, alliance: boolean, horde: boolean }[]
 	local groups = {}
 	local seen = {} ---@type table<number, boolean>
@@ -192,11 +180,11 @@ local function findNetworks(nodes, paths, shown)
 	return networks
 end
 
----The taxi nodes as they are written to the db file: the id and the `NODE_FLAGS` of each.
+---The taxi nodes as written to the db file: id and `NODE_FLAGS`.
 ---@param nodes CsvTable
 ---@param client string
 ---@return CsvTable
----@return table<number, { alliance: boolean, horde: boolean }> shown The taxi nodes the map shows, with who it shows them for.
+---@return table<number, { alliance: boolean, horde: boolean }> shown Taxi nodes the map shows, and for whom.
 local function deriveNodes(nodes, client)
 	local rule = NODE_RULES[client] or NODE_RULES.default
 	local c = nodes.columns
@@ -218,7 +206,7 @@ local function deriveNodes(nodes, client)
 	return { headers = { "ID", "Flags" }, rows = rows, columns = { ID = 1, Flags = 2 } }, shown
 end
 
----The value of a field as it is written in lua, numbers as they are and the rest in quotes.
+---As written in lua: numbers as they are, the rest in quotes.
 ---@param value string
 ---@return string?
 local function luaValue(value)
@@ -240,22 +228,20 @@ end
 local Parser = {}
 Parser.__index = Parser
 
----Creates a parser for the csv files of a game.
----@param client string The name of the game, like its db file.
----@param dir string The folder with the csv files.
+---@param client string Named like its db file.
+---@param dir string The csv folder.
 ---@return TaxiParser
 function taxiparser.new(client, dir)
 	return setmetatable({ client = client, dir = dir, db = {} }, Parser)
 end
 
----Checks if there are csv files for the game.
 ---@param dir string
 ---@return boolean
 function taxiparser.exists(dir)
 	return csv.exists(dir, "taxipath")
 end
 
----Reads the csv files. The points of the paths are sorted by their node index as the dumps are not in flight order, and the addon relies on that.
+---The points of the paths are sorted by node index: the dumps are not in flight order, and the addon relies on it.
 function Parser:read()
 	local db = {} ---@type table<string, CsvTable>
 	for _, name in ipairs(FILES) do
@@ -287,7 +273,6 @@ function Parser:read()
 	self.pdb = nil
 end
 
----Checks if the csv files that are needed have been read.
 ---@return boolean
 function Parser:canProcess()
 	return self.db.taxinodes ~= nil and self.db.taxipath ~= nil and self.db.taxipathnode ~= nil
@@ -297,9 +282,9 @@ end
 -- MARK: The db file
 --
 
----What the type of the rows of a file is called in the db file.
----@param name string The name of the file in upper case.
----@param items boolean If it is for the list of rows and not for the table of columns.
+---The type name of the rows of a file in the db file.
+---@param name string The file name in upper case.
+---@param items boolean For the list of rows, not the table of columns.
 ---@return string
 local function annotation(name, items)
 	local type = TYPES[name]
@@ -312,7 +297,7 @@ local function annotation(name, items)
 	return "---@class " .. LIB_NAME .. "_" .. type .. "\r\n"
 end
 
----The columns of a file that are written to the db file, as the lines that give each its index.
+---The lines that give each written column its index.
 ---@param headers string[]
 ---@param selected table<string, boolean>
 ---@return string
@@ -328,7 +313,7 @@ local function fieldList(headers, selected)
 	return concat(fields, ",\r\n\t")
 end
 
----The rows of a file as they are written to the db file, with the columns that are written.
+---The rows with the written columns only.
 ---@param data CsvTable
 ---@param selected table<string, boolean>
 ---@return string[]
@@ -351,9 +336,9 @@ local function rowList(data, selected)
 	return rows
 end
 
----Writes the db file the library loads for the game, which hands its tables to the library.
+---Writes the db file, which hands its tables to the library.
 ---@param outfile string
----@param libMinor? number The version of the library the db file is for, the `MINOR` in `TaxiTimerLib.lua`.
+---@param libMinor? number The `MINOR` in `TaxiTimerLib.lua`.
 function Parser:write(outfile, libMinor)
 	local lua = {}
 	lua[#lua + 1] = 'local MAJOR, MINOR = "' .. LIB_NAME .. '", ' .. (libMinor or 1) .. '\r\nlocal lib = LibStub(MAJOR, true)\r\nif not lib then return end\r\n\r\nlocal db = {} ---@class ' .. LIB_NAME .. '_DB\r\nlocal F'
@@ -410,7 +395,7 @@ end
 -- MARK: The svg files
 --
 
--- what is drawn (the parsing of the csv files into taxi nodes and paths, and the svg files) is in its own file
+-- the drawing is in its own file
 dofile(scriptDir .. "/src/taxiparser/svg.lua")(Parser, { csv = csv, util = util, alliance = TAXI_NODE_ALLIANCE, horde = TAXI_NODE_HORDE })
 
 return taxiparser

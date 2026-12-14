@@ -1,40 +1,37 @@
--- The entries of the sim file for single paths (`PATH_SPEEDS` and `PATH_RAMPS`) that the flights do not need.
--- The speeds of a path are the last thing the simulation falls back on, so as flights come in and the speeds and ramps of the taxi maps are fitted better, an entry that was made from the first flight on a path can end up doing nothing.
--- Each entry is taken out for a moment to see how much worse the flights on its path get without it, and the ones that cost next to nothing are suggested to be removed, one at a time as taking one out can change what another costs.
--- It also says how well the taxi map does without any of the entries (only the speed and the ramps and spacing of the taxi map), which is what a path nobody has flown is estimated with.
+-- Finds the single path entries (`PATH_SPEEDS`, `PATH_RAMPS`) the flights no longer need, by taking each out.
+-- Also says how each taxi map does without any: what an unflown path is estimated with.
 
-local PRUNE_MAX_SECONDS = 0.4 -- seconds the paths of the flights on a path may be off by in all more without its entry for it to be removed: less than what an entry is suggested for, or it would come back
-local PRUNE_MAX_FLIGHT = 0.4 -- and the most any one of them may be off more
+local PRUNE_MAX_SECONDS = 0.4 -- seconds the flights on a path may lose in all without its entry: below what an entry is suggested for
+local PRUNE_MAX_FLIGHT = 0.4 -- and the most any one flight may lose
 
----One entry of the sim file that was looked at.
 ---@class SuggestPruneEntry
 ---@field table "PATH_SPEEDS"|"PATH_RAMPS"
 ---@field path number
 ---@field name string
----@field flights number How many of the recorded flights fly the path.
----@field cost number How many seconds the flights on the path are off by in all more without the entry.
----@field worst number And how many the one that is worst off is.
+---@field flights number Recorded flights on the path.
+---@field cost number Seconds the flights on the path lose in all without it.
+---@field worst number And the worst of them.
 
 ---How well the flights of a taxi map are estimated.
 ---@class SuggestPruneHealth
 ---@field map number
 ---@field flights number
 ---@field now SuggestPruneErrors With the sim file as it is.
----@field zone SuggestPruneErrors With only what the taxi map has, none of the entries for single paths.
+---@field zone SuggestPruneErrors With none of the single path entries.
 
 ---@class SuggestPruneErrors
 ---@field average number
 ---@field median number
 ---@field p90 number The seconds 90% of the flights are within.
----@field over number How many flights are `ODD_SECONDS` or more off.
+---@field over number Flights `ODD_SECONDS` or more off.
 
----What the looking at the entries came to, over all of the taxi maps of a game.
+---The result over all the taxi maps of a game.
 ---@class SuggestPrune
----@field removed SuggestPruneEntry[] The entries that are not needed.
----@field kept SuggestPruneEntry[] The entries that are.
+---@field removed SuggestPruneEntry[] Not needed.
+---@field kept SuggestPruneEntry[] Needed.
 ---@field health SuggestPruneHealth[]
----@field seen table<string, boolean> The entries that were looked at.
----@field restores (fun())[] What puts back the entries that were taken out.
+---@field seen table<string, boolean>
+---@field restores (fun())[] Undo of what was taken out.
 
 ---@param ctx AnalysisContext
 ---@param common table
@@ -91,7 +88,7 @@ return function(ctx, common)
 		return { average = sum / count, median = sorted[floor((count + 1) / 2)], p90 = sorted[min(count, math.ceil(count * 0.9))], over = over }
 	end
 
-	-- how many seconds more the paths of the flights are off by with an entry taken out, in all and for the one that is off the most
+	-- seconds the flights lose with an entry taken out, in all and at worst
 	---@param lib TaxiTimerLib-1.0
 	---@param map number
 	---@param flights SuggestFlight[]
@@ -113,7 +110,7 @@ return function(ctx, common)
 		return total, worst
 	end
 
-	-- Looks at the entries for the paths the flights of a taxi map fly. What is taken out stays out until `prune.finish`, so what the next ones cost is without it.
+	-- What is taken out stays out until `prune.finish`: the next entries are costed without it.
 	---@param m SuggestMap
 	---@param state SuggestPrune
 	function prune.map(m, state)
@@ -131,7 +128,7 @@ return function(ctx, common)
 		lib.Sim.PATH_SPEEDS, lib.Sim.PATH_RAMPS = savedSpeeds, savedRamps
 		state.health[#state.health + 1] = { map = m.map, flights = #m.tried, now = summarize(now), zone = summarize(zone) }
 
-		-- what each costs on its own, the cheapest are looked at first
+		-- cheapest first
 		local list = {} ---@type SuggestPruneEntry[]
 		for _, name in ipairs({ "PATH_SPEEDS", "PATH_RAMPS" }) do
 			for path in pairs(lib.Sim[name]) do
@@ -149,7 +146,7 @@ return function(ctx, common)
 		end)
 		for _, entry in ipairs(list) do
 			state.seen[entry.table .. entry.path] = true
-			-- once more as what was taken out before it can change what it costs
+			-- again: what was taken out before can change its cost
 			entry.cost, entry.worst = costOf(lib, m.map, byPath[entry.path], entry.table, entry.path)
 			if entry.cost <= PRUNE_MAX_SECONDS and entry.worst <= PRUNE_MAX_FLIGHT then
 				state.restores[#state.restores + 1] = override(lib.Sim, entry.table, entry.path, nil)
@@ -160,10 +157,10 @@ return function(ctx, common)
 		end
 	end
 
-	-- Puts back what was taken out, and says which entries no recorded flight flies.
+	-- Puts back what was taken out.
 	---@param state SuggestPrune
 	---@param lib TaxiTimerLib-1.0
-	---@return number[] unsupported The paths that have an entry that no flight flies, so there is nothing to tell if it is needed.
+	---@return number[] unsupported Paths with an entry no flight flies: nothing tells if it is needed.
 	function prune.finish(state, lib)
 		for i = #state.restores, 1, -1 do
 			state.restores[i]()
@@ -195,7 +192,7 @@ return function(ctx, common)
 		return format("%5.1f  %5.1f  %3d", errors.average, errors.p90, errors.over)
 	end
 
-	-- Prints what was found, and adds the lines to remove entries to the suggestions.
+	-- Prints what was found, and adds the removals to the suggestions.
 	---@param state SuggestPrune
 	---@param suggestions string[]
 	---@param unsupported number[]

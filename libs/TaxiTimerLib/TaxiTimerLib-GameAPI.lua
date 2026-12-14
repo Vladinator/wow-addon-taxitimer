@@ -11,17 +11,17 @@ local api = {} ---@class TaxiTimerLib-1.0_GameAPI
 ---@class TaxiTimerLib-1.0_TaxiMap
 ---@field public areaID? number The taxi map.
 ---@field public from? TaxiNodeInfo The taxi node the player is at.
----@field public nodes table<number, TaxiNodeInfo> The taxi nodes of the taxi map by slot, which is what the routes of the game are made of.
----@field public otherNodes table<number, TaxiNodeInfo> The taxi nodes by slot from other maps, for slots `nodes` lacks.
----@field public otherMaps table<number, boolean> The maps already searched for `otherNodes`.
----@field public shown table<number, boolean> The ids of the taxi nodes in `nodes` and `otherNodes`.
----@field public otherConflict? boolean If a map had slots that disagree with ours and was skipped.
+---@field public nodes table<number, TaxiNodeInfo> By slot, which the game's routes are made of.
+---@field public otherNodes table<number, TaxiNodeInfo> By slot, from other maps, for slots `nodes` lacks.
+---@field public otherMaps table<number, boolean> Maps already searched for `otherNodes`.
+---@field public shown table<number, boolean> Ids of the taxi nodes in `nodes` and `otherNodes`.
+---@field public otherConflict? boolean If a map was skipped for slots that disagree with ours.
 
 -- The taxi map as it was last looked at.
 api.TaxiMap = { nodes = {}, otherNodes = {}, otherMaps = {}, shown = {} } ---@type TaxiTimerLib-1.0_TaxiMap
 local TaxiMap = api.TaxiMap
 
--- Makes `TaxiMap.shown` match the taxi nodes that are known now, which is the same table every time so a route does not have to make one.
+-- Refilled in place: routes share the one table.
 local function UpdateShown()
 	local shown = TaxiMap.shown
 	table.wipe(shown)
@@ -33,15 +33,15 @@ local function UpdateShown()
 	end
 end
 
--- Checks if the taxi map is known, and the taxi node the player is at.
+-- If the taxi map and the taxi node the player is at are known.
 ---@return boolean
 function api.IsTaxiMapValid()
 	return not not (TaxiMap.areaID and TaxiMap.areaID > 0 and TaxiMap.from and next(TaxiMap.nodes))
 end
 
--- Looks at the taxi map the game has open, if it has not been looked at (or it is another taxi map now).
----@param forceUpdate? boolean Look at it again even if it was looked at, like when the taxi map is opened.
----@return boolean updated If it was looked at again.
+-- Reads the taxi map the game has open, unless already read.
+---@param forceUpdate? boolean Read it again, as when the taxi map is opened.
+---@return boolean updated
 function api.UpdateTaxiMap(forceUpdate)
 	local areaID = GetTaxiMapID()
 
@@ -49,7 +49,7 @@ function api.UpdateTaxiMap(forceUpdate)
 		return false
 	end
 
-	-- where we are is kept when the taxi map changes, as the other map does not have the taxi node we are at
+	-- kept across a taxi map change: the other map lacks the taxi node we are at
 	local from = not forceUpdate and TaxiMap.from or nil
 
 	TaxiMap.areaID, TaxiMap.from = areaID, from
@@ -76,7 +76,7 @@ function api.UpdateTaxiMap(forceUpdate)
 	return true
 end
 
--- Adds the taxi nodes of another map for slots we lack, unless its slots disagree with ours.
+-- For slots we lack, unless its slots disagree with ours.
 ---@param mapID number
 local function AddTaxiMap(mapID)
 	if mapID == TaxiMap.areaID or TaxiMap.otherMaps[mapID] then
@@ -108,8 +108,8 @@ local function AddTaxiMap(mapID)
 	end
 end
 
--- All continents, then all zones. `GetAllTaxiNodes` only returns the slots on the map asked for, so nodes on
--- another map or layer (like Zaralek Cavern) need that map's id.
+-- All continents, then all zones. `GetAllTaxiNodes` only returns the slots on the map asked for,
+-- so nodes on another map or layer need that map's id.
 local otherTaxiMaps ---@type number[]?
 
 ---@return number[]
@@ -145,8 +145,8 @@ local function GetOtherTaxiMaps()
 	return otherTaxiMaps
 end
 
--- Finds the taxi nodes of route slots that are on another map, searching maps until none are missing.
----@param slots number[] The slots of the route.
+-- Searches other maps until no slot of the route is missing.
+---@param slots number[]
 local function FindMissingSlots(slots)
 	local function missing()
 		for i = 1, #slots do
@@ -171,7 +171,7 @@ local function FindMissingSlots(slots)
 	UpdateShown()
 end
 
--- Returns the taxi node of a slot, which can be on another map than the taxi map we are on.
+-- Returns the taxi node of a slot, which can be on another map.
 ---@param slotIndex number
 ---@return TaxiNodeInfo?
 function api.GetNodeFromSlotIndex(slotIndex)
@@ -186,8 +186,7 @@ end
 -- MARK: Taxi speed
 --
 
--- Returns what the flight path mount is made to fly faster or slower by, going by the spells the player knows.
--- The `SPEED_MODIFIERS` of the sim file of the game, like Frequent Flier in Classic Era's seasonal realms.
+-- Returns the multiplier on the taxi mount's speed from spells the player knows (`SPEED_MODIFIERS` of the sim file).
 ---@return number
 function api.GetSpeedModifier()
 	local modifiers = lib.Sim and lib.Sim.SPEED_MODIFIERS
@@ -213,12 +212,12 @@ end
 -- MARK: Flight information
 --
 
--- Asks the game for the route to the taxi node and returns the taxi nodes of it that the taxi map shows, with the start and the destination.
----@param to? TaxiNodeInfo The taxi node to fly to.
----@param from? TaxiNodeInfo The taxi node to fly from, the one the player is at if there is none.
+-- Returns the taxi nodes of the game's route that the taxi map shows, with the start and the destination.
+---@param to? TaxiNodeInfo
+---@param from? TaxiNodeInfo Defaults to where the player is.
 ---@return TaxiTimerLib-1.0_TaxiRouteNode[]? nodes
----@return number? numRoutes How many flights the game says the route is made of, which includes the ones to taxi nodes that are not shown.
----@return table<number, boolean>? shown The ids of the taxi nodes the taxi map shows.
+---@return number? numRoutes Flights the game says the route is made of, hidden taxi nodes included.
+---@return table<number, boolean>? shown Ids of the taxi nodes the taxi map shows.
 function api.GetRouteNodes(to, from)
 	from = from or TaxiMap.from
 
@@ -251,8 +250,7 @@ function api.GetRouteNodes(to, from)
 		local sourceNode = sourceSlotIndex and (taxiNodes[sourceSlotIndex] or otherNodes[sourceSlotIndex])
 		local destinationNode = destinationSlotIndex and (taxiNodes[destinationSlotIndex] or otherNodes[destinationSlotIndex])
 
-		-- taxi nodes that are never shown on the taxi map (like the tunnels into Zaralek Cavern) are not in the list, so only
-		-- the ones we have are used and the simulation finds the way between them.
+		-- taxi nodes never shown on the taxi map are not in the list: the simulation finds the way between the ones we have
 		if sourceNode and not added[sourceNode] then
 			added[sourceNode] = true
 			nodes[#nodes + 1] = sourceNode
@@ -274,7 +272,7 @@ function api.GetRouteNodes(to, from)
 		return false
 	end
 
-	-- the start and the destination are known even if the taxi map has no slot for them (the destination can be on another taxi map than the one we are on)
+	-- start and destination are known even without a slot (the destination can be on another taxi map)
 	if not HasNode(from) then
 		table.insert(nodes, 1, from)
 	end
@@ -283,14 +281,14 @@ function api.GetRouteNodes(to, from)
 		nodes[#nodes + 1] = to
 	end
 
-	-- the taxi nodes the taxi map shows, a taxi node in between that is not one of them is one the game does not show (like one that is phased out)
+	-- a taxi node in between that is not in `shown` is one the game hides (like a phased one)
 	return nodes, numRoutes, TaxiMap.shown
 end
 
--- Asks the game for the route to the taxi node and returns what the flight is estimated to be like.
----@param to? TaxiNodeInfo The taxi node to fly to.
----@param from? TaxiNodeInfo The taxi node to fly from, the one the player is at if there is none.
----@param areaID? number The taxi map to use the speed of, the taxi map that is open if there is none.
+-- Returns the flight estimate for the game's route to the taxi node.
+---@param to? TaxiNodeInfo
+---@param from? TaxiNodeInfo Defaults to where the player is.
+---@param areaID? number Taxi map whose speed is used; defaults to the open one.
 ---@return TaxiTimerLib-1.0_FlightInfo?
 function api.GetFlightInfoToNode(to, from, areaID)
 	local nodes, _, shown = api.GetRouteNodes(to, from)
@@ -301,8 +299,7 @@ function api.GetFlightInfoToNode(to, from, areaID)
 	return lib.GetFlightInfoFromNodes(nodes, areaID or TaxiMap.areaID, api.GetSpeedModifier(), shown, faction)
 end
 
--- Finds a taxi node of a taxi map by its id.
--- The game lists the taxi nodes of a taxi map without being at it, so this works anywhere.
+-- Finds a taxi node of a taxi map by its id; works anywhere, the game lists them without being there.
 ---@param areaID number The taxi map.
 ---@param nodeID number
 ---@return MapTaxiNodeInfo?
@@ -318,12 +315,11 @@ function api.GetTaxiMapNodeByID(areaID, nodeID)
 	end
 end
 
--- Returns what a flight is estimated to be like going by the taxi nodes alone.
--- This is used for flights that the game starts in other ways than through the taxi map system.
--- The speed is the one of the taxi map the flight starts from, the taxi map it ends on is only where the name of the last taxi node is looked for.
----@param nodeIDs number[] The taxi nodes of the route in the order they are flown, the first is where it starts.
----@param fromAreaId? number The taxi map the flight starts from, whose speed is used.
----@param toAreaId? number The taxi map the flight ends on, if it is not the same.
+-- Returns the flight estimate by taxi nodes alone, for flights not started through the taxi map.
+-- The speed is that of `fromAreaId`; `toAreaId` is only searched for the name of the last taxi node.
+---@param nodeIDs number[] In flight order.
+---@param fromAreaId? number
+---@param toAreaId? number
 ---@return TaxiTimerLib-1.0_FlightInfo?
 function api.GetFlightInfoFromNodeIDs(nodeIDs, fromAreaId, toAreaId)
 	local nodes = {} ---@type TaxiTimerLib-1.0_TaxiRouteNode[]
@@ -340,9 +336,9 @@ end
 
 -- Returns what the flight to a slot of the taxi map is estimated to be like.
 ---@param toSlotIndex number
----@param fromSlotIndex? number Only if you wish to check the travel time from another starting node.
----@param areaID? number Only if you know you wish to override calculations with another areaID than the current TaxiMap provided one.
----@param forceUpdateState? boolean Only if you know the state is stale, otherwise the taxi map is looked at when it is opened.
+---@param fromSlotIndex? number To start from another taxi node.
+---@param areaID? number To use the speed of another taxi map.
+---@param forceUpdateState? boolean If the state is stale; it is read when the taxi map opens.
 ---@return TaxiTimerLib-1.0_FlightInfo?
 function api.GetFlightInfo(toSlotIndex, fromSlotIndex, areaID, forceUpdateState)
 	api.UpdateTaxiMap(forceUpdateState)
@@ -368,7 +364,7 @@ end
 
 -- Returns the seconds as a clock, like `1:15` or `1:02:03`.
 ---@param seconds number
----@param dropZeroHours? boolean If the hours are left out when there are none.
+---@param dropZeroHours? boolean Leave out zero hours.
 ---@return string
 function api.FormatDuration(seconds, dropZeroHours)
 	local displayZeroHours = not (dropZeroHours and seconds < 3600)
@@ -390,7 +386,7 @@ end
 
 -- Returns the duration of a flight as a clock.
 ---@param info? TaxiTimerLib-1.0_FlightInfo
----@param dropZeroHours? boolean If the hours are left out when there are none, which is the default.
+---@param dropZeroHours? boolean Leave out zero hours (the default).
 ---@return string?
 function api.GetFlightTime(info, dropZeroHours)
 	if type(info) ~= "table" then

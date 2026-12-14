@@ -1,19 +1,6 @@
---[[
+-- Loads the library of the addon (`libs/TaxiTimerLib`) outside of the game, in any Lua from 5.1 up.
+-- Each load gets its own `LibStub`: loading a game leaves what was loaded for another alone.
 
-Lets the library of the addon (`libs/TaxiTimerLib`) and the scripts that use it run outside of the game in any version of Lua from 5.1 and up.
-
-The library only deals with the taxi data and calls nothing in the game, so it only needs `LibStub` and the files of one game: the db and the sim.
-The file for what runs in the game (`TaxiTimerLib-GameAPI.lua`) and the addon itself (`core.lua`) are not loaded.
-Each time the library is loaded it gets a `LibStub` of its own, so loading a game does not change what was loaded for another.
-
-Usage:
-
-	local shim = dofile("scripts/src/shared/shim.lua")
-	local lib = shim.library("path/to/the/addon", "mainline") -- the TaxiTimerLib-1.0 with the db and sim of the game
-
---]]
-
----A chunk of lua that has been loaded and is ready to run.
 ---@alias LuaChunk fun(...: any): any
 
 ---@class Shim
@@ -23,16 +10,14 @@ local shim = {}
 -- MARK: Files
 --
 
----Loads the lua in `text` as a chunk that runs with `env` as its globals (or the globals we have if there is none).
----Lua 5.1 loads with `loadstring` and `setfenv`, the later versions with `load`.
+---`env` is the globals of the chunk (ours if nil). Lua 5.1 needs `loadstring` and `setfenv`, later ones `load`.
 ---@param text string
----@param name string The name that is shown in errors.
+---@param name string Shown in errors.
 ---@param env? table
 ---@return LuaChunk? chunk
 ---@return string? error
 function shim.load(text, name, env)
 	if setfenv then
-		-- Lua 5.1
 		local chunk, err = loadstring(text, name)
 		if chunk and env then
 			setfenv(chunk, env)
@@ -70,7 +55,7 @@ function shim.loadfile(path, env)
 	return shim.load(text, "@" .. path, env)
 end
 
----Returns the names in a folder in rising order, there are none if there is no such folder.
+---Names in rising order, none if there is no such folder.
 ---@param path string
 ---@return string[] names
 function shim.listdir(path)
@@ -95,7 +80,7 @@ function shim.listdir(path)
 	return names
 end
 
----Returns what the saved variables file has in its global variables.
+---The globals a saved variables file sets.
 ---@param path string
 ---@return table<string, any>? globals
 ---@return string? error
@@ -118,20 +103,20 @@ end
 --
 
 ---@class ShimLibraryOptions
----@field sim? string The path of a sim file to use instead of the one of the game.
+---@field sim? string Used instead of the one of the game.
 
----The environment the files of the library are loaded in. The lib is registered in `LibStub`, which is in `_G`, so `_G` is this table and each load has its own.
+---The lib registers itself in `_G`, so each load has its own.
 ---@return table<string, any>
 local function newEnvironment()
 	local env = setmetatable({}, { __index = _G }) ---@type table<string, any>
 	env._G = env
-	env.strmatch = string.match -- used by LibStub.lua, the game has it
-	-- the math functions the library uses without `math.`, the game has them as globals
+	env.strmatch = string.match -- LibStub.lua uses it, the game has it
+	-- the game has these as globals
 	env.sqrt, env.min, env.max = math.sqrt, math.min, math.max
 	return env
 end
 
----The games the library is for, which it names itself in `FLAVOR`. They are in the same order every time.
+---The games the library is for (its `FLAVOR`), sorted.
 ---@param root string The folder of the addon.
 ---@return TaxiTimerLib-1.0_GameFlavor[]? flavors
 ---@return string? error
@@ -160,8 +145,7 @@ function shim.flavors(root)
 	return flavors
 end
 
----Loads the library the way the game does for a game, and returns it (TaxiTimerLib-1.0) with the db and sim of the game.
----The files are the ones of the toc and xml file in the order they are loaded in, `LibStub`, the library, the db and the sim.
+---Loads the library with the db and sim of a game, in toc order.
 ---@param root string The folder of the addon.
 ---@param flavor TaxiTimerLib-1.0_GameFlavor
 ---@param options? ShimLibraryOptions

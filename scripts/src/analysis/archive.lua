@@ -1,10 +1,10 @@
--- Keeps every flight that was ever recorded in a file of the repo, so the saved variables of the game can be emptied without losing what the sim files were made from.
--- The file has the same shape as the saved variables (`TaxiTimerDB = { flights = { ... } }`), written with a flight sample on each line so it stays small and changes show up well in git.
+-- Keeps every recorded flight in a file of the repo, so the saved variables can be emptied.
+-- One flight sample per line: a small file and clean diffs.
 
 ---@class FlightArchive
----@field merge fun(path: string, records: FlightRecord[]): FlightRecord[], number, number Adds the flights that are new to the file at `path` and returns all of its flights from old to new, how many were added and how many could not be kept.
+---@field merge fun(path: string, records: FlightRecord[]): FlightRecord[], number, number Returns all flights old to new, how many were added, how many could not be kept.
 ---@field mergeGossip fun(path: string, records: GossipFlightRecord[]): GossipFlightRecord[], number, number The same for the gossip flights.
----@field flightKey fun(record: FlightRecord): string? What tells a flight from every other, nothing for one that does not say when it was flown.
+---@field flightKey fun(record: FlightRecord): string?
 
 ---@param ctx AnalysisContext
 ---@return FlightArchive
@@ -12,9 +12,8 @@ return function(ctx)
 	local shim, util = ctx.shim, ctx.util
 	local format, concat = string.format, table.concat
 
-	-- what tells a flight from every other: when it was picked, where it went and how long it took
 	---@param record FlightRecord
-	---@return string? key Nothing for a record that can not be told apart (it does not say when it was flown).
+	---@return string? key Nothing if it does not say when it was flown.
 	local function flightKey(record)
 		if type(record) ~= "table" or type(record.time) ~= "number" or type(record.route) ~= "table" then
 			return nil
@@ -119,7 +118,7 @@ return function(ctx)
 		end
 	end
 
-	-- gossip flights have no route, they are told apart by when they happened and who the npc was
+	-- gossip flights have no route: told apart by when they happened and the npc
 	---@param record GossipFlightRecord
 	---@return string? key
 	local function gossipKey(record)
@@ -152,12 +151,12 @@ return function(ctx)
 
 	---@generic R : FlightRecord|GossipFlightRecord
 	---@param path string
-	---@param records R[] The flights of the saved variables.
-	---@param collection "flights"|"gossipFlights" The table of the saved variables they are in.
+	---@param records R[]
+	---@param collection "flights"|"gossipFlights"
 	---@param keyOf fun(record: R): string?
-	---@return R[] all The flights of the file with the new ones, from old to new, and after them the ones that could not be kept.
+	---@return R[] all Old to new, then the ones that could not be kept.
 	---@return number added
-	---@return number loose The flights that are not kept as they do not say when they were flown.
+	---@return number loose Not kept: they do not say when they were flown.
 	local function mergeRecords(path, records, collection, keyOf)
 		local all, seen = {}, {} ---@type any[], table<string, boolean>
 		if shim.readfile(path) then
@@ -188,7 +187,7 @@ return function(ctx)
 			end
 		end
 
-		-- from old to new, the flights of the same second stay in the order they were in
+		-- from old to new, flights of the same second keep their order
 		local order = {} ---@type table<table, number>
 		for i, record in ipairs(all) do
 			order[record] = i

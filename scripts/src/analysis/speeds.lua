@@ -7,7 +7,6 @@ return function(ctx)
 	local printf = util.printf
 	local format = string.format
 
-	-- how many different speeds a path was flown at
 	---@param info table The speeds by point.
 	---@return number
 	local function countSpeeds(info)
@@ -21,7 +20,7 @@ return function(ctx)
 		return count
 	end
 
-	-- a line for the `PATH_SPEEDS` table of the sim file with where the speed changed and how sure it is
+	-- a `PATH_SPEEDS` line of the sim file, with where the speed changed and how sure it is
 	---@param a FlightAnalysis
 	---@param path number
 	---@param info table

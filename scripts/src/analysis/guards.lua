@@ -1,7 +1,7 @@
--- Leaves out flights that started away from their route: the recorded route is not the one flown (a bug of the addon), and
--- learning from it would poison the sim file. Where the flight ended is checked by `Flight:checkComplete`.
+-- Leaves out flights that started away from their route: the recorded route is not the one flown (a bug of the addon).
+-- Where the flight ended is checked by `Flight:checkComplete`.
 
-local START_YARDS = 200 -- how far from the first point of the route the flight can start
+local START_YARDS = 200 -- yards from the first point of the route the flight can start
 
 ---@param ctx AnalysisContext
 ---@return { check: fun(a: FlightAnalysis): string?, apply: fun(list: FlightAnalysis[]): string[] }
@@ -9,7 +9,7 @@ return function(ctx)
 	local util = ctx.util
 	local format = string.format
 
-	-- how far the flight started from the first point of its route, `nil` if it can not be told
+	-- `nil` if it can not be told
 	---@param a FlightAnalysis
 	---@return number?
 	local function startYards(a)

@@ -1,10 +1,10 @@
--- The table of core.lua that says which flight a gossip option puts the player on (`GossipToFlightDB`): reading what is in it, and writing the options the flights of the players showed.
+-- Reads and writes `GossipToFlightDB` in core.lua: which flight a gossip option puts the player on.
 
----A gossip option that is known to put the player on a flight, as it is written in the table.
+---A gossip option known to put the player on a flight.
 ---@class GossipDbEntry
----@field flavor TaxiTimerLib-1.0_GameFlavor The game the option is in.
----@field id number The gossip option.
----@field fromArea number The taxi map of the taxi node the flight starts at.
+---@field flavor TaxiTimerLib-1.0_GameFlavor
+---@field id number
+---@field fromArea number Taxi map of the taxi node the flight starts at.
 ---@field from number
 ---@field toArea number
 ---@field to number
@@ -19,7 +19,6 @@ return function(ctx)
 	local file = ctx.root .. "/core.lua"
 	local format = string.format
 
-	-- where the table is in the text of the file
 	---@param text string
 	---@return number? first The start of its first line.
 	---@return number? last The end of its closing line.
@@ -35,7 +34,7 @@ return function(ctx)
 		return first, close + 3
 	end
 
-	-- What is in the table by the game and the option.
+	-- By game and option.
 	---@param path? string
 	---@return table<string, table<number, number[]>>
 	local function read(path)
@@ -61,7 +60,7 @@ return function(ctx)
 		return format("[%d] = { %d, %d, %d, %d }, -- %s", entry.id, entry.fromArea, entry.from, entry.toArea, entry.to, entry.comment)
 	end
 
-	-- Writes the options into the table, each in its place among the ones of its game, and returns how many were written.
+	-- Each option goes in its place among the ones of its game.
 	---@param entries GossipDbEntry[]
 	---@param path? string
 	---@return number written
@@ -92,7 +91,7 @@ return function(ctx)
 				end
 			end
 			if not at then
-				-- the game has none yet, so it gets a table of its own at the end
+				-- the game has none yet: it gets a table of its own at the end
 				local close = #lines
 				table.insert(lines, close, open)
 				table.insert(lines, close + 1, "\t\t},")

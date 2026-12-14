@@ -1,4 +1,4 @@
--- Runs the rules of core.lua for which of the recorded flights are kept in the saved variables, and the saved variables that keep and take away flights, without the game.
+-- Which recorded flights core.lua keeps, and the saved variables that hold them.
 local ROOT = (TAXITIMER_ROOT or ".") .. "/"
 
 local failures = 0
@@ -55,7 +55,7 @@ end
 check(not Keeping.Worth(flight(108, { loading = 7 }), {}), "a flight that is only off by its loading screen is not kept")
 check(Keeping.Worth(flight(115, { loading = 7 }), {}), "one that is off by more is")
 
--- stops that were asked for are kept, the flights the estimate does not know are
+-- requested stops and flights the estimate does not know are kept
 check(Keeping.Worth(flight(100, { early = 40 }), {}), "a stop that was asked for is kept even when the flight took as long as the estimate says")
 check(Keeping.Worth(flight(100, { estimate = 0 }), {}), "a flight the estimate does not know is kept")
 check(Keeping.Worth(flight(100, { points = {} }), {}), "also when it has no points")
@@ -77,7 +77,7 @@ end
 do
   local sv = text:find("---@class SV\nlocal SV do", 1, true)
   local stop = text:find("---@class Visualization", sv, true)
-  -- the game has `table.wipe`, which empties a table and keeps it
+  -- the game's `table.wipe` empties a table and keeps it
   local gameTable = setmetatable({ wipe = function(list) for key in pairs(list) do list[key] = nil end end }, { __index = table })
   local world = { type = type, pairs = pairs, setmetatable = setmetatable, rawget = rawget, table = gameTable, TaxiTimerDB = nil }
   setmetatable(world, { __newindex = function(t, k, v) rawset(t, k, v) end })

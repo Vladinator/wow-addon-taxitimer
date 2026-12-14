@@ -4,32 +4,30 @@ if not lib then return end
 
 local sim = {} ---@class TaxiTimerLib-1.0_Sim
 
--- What the flights of this game were measured to do, on top of what the taxi data says. Each game has a file like this of its own, as the flights of one do not have to fly like those of another.
--- The speeds are the round numbers the game appears to use, what is flown is slightly faster (40 is flown at 40.33).
--- Record flights and run `scripts/analyze.lua` to see what to add, change or remove here. It reads these tables, so they need to keep their names and layout.
+-- What the flights of this game were measured to do, on top of the taxi data. Each game has its own file.
+-- Speeds are the round numbers the game appears to use, what is flown is slightly faster (40 is 40.33).
+-- `scripts/analyze.lua` reads and writes these tables, so they keep their names and layout.
 
--- The game the `sim_` file that was loaded is for.
+-- The game this file is for.
 sim.FLAVOR = lib.FLAVOR.classic
 
--- If the stretch where the path arriving at a taxi node and the path leaving it run alongside each other is skipped when flying past the node (like Ironforge between Kharanos and Menethil Harbor).
+-- If the stretch where the paths in and out of a taxi node run alongside each other is skipped when flying past it.
 sim.SKIP_RETRACED = false
 
--- The speed of each taxi map. The taxi maps not listed fly at 30.
+-- The speed of each taxi map, 30 where not listed.
 sim.AREA_SPEEDS = {
 }
 
--- How much longer (or shorter) than the points say the flights of a taxi map are, for the maps where the game gives no positions (instances) to tell that from.
--- The yards of the flight are multiplied by it, so the flights take as long as the recorded ones. The taxi maps not listed are flown as far as the points say.
+-- What the yards of a flight are multiplied by on taxi maps that give no positions (instances), so it takes as long as recorded.
 sim.AREA_DISTANCE_SCALE = {
 }
 
--- Taxi nodes where the game flies into the node and back out when passing through it, whole paths, however much the paths in and out run alongside each other (see `SKIP_RETRACED`).
+-- Taxi nodes that are flown into and back out of when passed, whatever `SKIP_RETRACED` says.
 sim.RETRACE_EXCEPTIONS = {
 }
 
--- How the game flies past a taxi node where it was seen to do it another way than the rules of the simulation give.
--- `[node] = { [from] = { [to] = { last, first } } }` when flying from the taxi node `from` past `node` to the taxi node `to`:
--- `last` is the last point that is flown of the path arriving at `node`, and `first` the first point that is flown of the path leaving it.
+-- Corners that are flown another way than the rules of the simulation give.
+-- `[node] = { [from] = { [to] = { last, first } } }`: the last point flown of the path arriving and the first of the path leaving.
 sim.NODE_JOINS = {
 	[6] = { -- Ironforge, Dun Morogh
 		[7] = { [606] = { 17, 16 } }, -- Menethil Harbor, Wetlands > Sandy Beach, Vashj'ir
@@ -97,31 +95,26 @@ sim.NODE_JOINS = {
 	},
 }
 
--- Where the bar shows a taxi node that is flown past, where it was seen to be another place than the last point that is flown of the path arriving (which `NODE_JOINS` and the rules above give), as it is where the route divides to cut the corner there.
--- `[node] = { [from] = { [to] = point } }` when flying from the taxi node `from` past `node` to the taxi node `to`: `point` is the last point of the path arriving at `node` that the taxi node is shown at.
--- `[node] = { [from] = point }` is for every taxi node it goes on to, where the flights to more than one of them show the same place (the route divides in one place on the way, which all of them fly).
--- This only moves where the taxi node is on the timeline, how long the flight takes is the same.
+-- The point of the path arriving that the bar shows a passed taxi node at, where it is not the last point flown.
+-- `[node] = { [from] = { [to] = point } }`, or `[node] = { [from] = point }` for every `to`. The flight takes as long.
 sim.NODE_STOPS = {
 }
 
--- Where the stop of a taxi node that is flown past was seen to still be possible to ask for, later than the last point that is flown of the path arriving (which `NODE_JOINS` and `NODE_STOPS` give), as the flight cuts the corner there.
--- `[node] = { [from] = { [to] = seconds } }`, or `[node] = { [from] = seconds }` for all of the taxi nodes it goes on to, when flying from the taxi node `from` past `node` to the taxi node `to`.
--- The seconds are added to when the bar shows the taxi node, never past landing there. This only moves the taxi node on the timeline, how long the flight takes is the same.
+-- Seconds added to when the bar shows a passed taxi node, where the stop can still be asked for later (never past landing there).
+-- `[node] = { [from] = { [to] = seconds } }`, or `[node] = { [from] = seconds }` for every `to`. The flight takes as long.
 sim.NODE_STOP_OFFSETS = {
 }
 
--- Spells that make the flight path mount fly faster or slower, the speeds of the flight are multiplied by `multiplier` for a player that knows the spell (so it is not part of the speeds below).
--- The addon checks if the spell is known as the flight is estimated, and the flight records the multiplier it used.
+-- Spells that multiply the speed of the flight path mount for a player that knows them.
 sim.SPEED_MODIFIERS = {
 }
 
--- Taxi nodes whose mount flies at another speed than the others of the taxi map. The whole flight is flown at that speed when it starts at the node, also the hops after the first.
--- Paths in `PATH_SPEEDS` and the speeds of `AREA_RAMPS` and `AREA_SPACING` still have their own speeds.
+-- Taxi nodes whose mount flies at another speed than the taxi map: the whole flight from it is flown at that speed.
+-- `PATH_SPEEDS`, `AREA_RAMPS` and `AREA_SPACING` still apply.
 sim.NODE_SPEEDS = {
 }
 
--- Paths that change how fast the rest of the flight is flown: a flight that flies on from one flies everything after it at this share of the speeds it would have.
--- A flight that ends on the path is not changed.
+-- Paths a flight flies on from at this share of its speeds. A flight that ends on the path is not changed.
 ---@type table<number, number>
 sim.PATH_SHARES = {
 }
@@ -130,21 +123,19 @@ sim.PATH_SHARES = {
 sim.AREA_FIXED_TIME = {
 }
 
--- Taxi maps where flights speed up after taking off and slow down before landing.
--- The takeoff speeds are flown from the first points of the flight, one per point. The landing speeds are flown from the last points before the destination, one per point, the last being the point before the destination.
--- Paths in `PATH_SPEEDS` have their own speeds and do not use these.
+-- The speeds of the first points after taking off and of the last points before landing, one per point.
+-- Paths in `PATH_SPEEDS` or `PATH_RAMPS` have their own.
 ---@type table<number, TaxiTimerLib-1.0_TaxiAreaRamp>
 sim.AREA_RAMPS = {
 }
 
--- Taxi maps where the flight is slower the closer the points are to each other, as `{ yards, speed }` in rising order: a stretch between two points shorter than the yards is flown at the speed.
--- This is what fits the recorded flights best, the game does not tell us why it flies slower there.
--- Stretches with a speed from `PATH_SPEEDS` or `AREA_RAMPS` do not use these.
+-- Taxi maps that fly slower where the points are close: `{ yards, speed }` in rising order, a stretch shorter than the yards is flown at the speed.
+-- Fitted to the recorded flights. Not for stretches with a speed from `PATH_SPEEDS` or `AREA_RAMPS`.
 sim.AREA_SPACING = {
 }
 
--- Networks that are flown by speeds of their own, by the network (`taxinetworks` in the db file: taxi nodes no path leads from to the rest of their continent).
--- A flight from a taxi node of a network that has a speed here goes by these three tables in place of `AREA_SPEEDS`, `AREA_RAMPS` and `AREA_SPACING`, each is like the one it stands in for.
+-- Isolated networks (`taxinetworks` in the db file) that are flown by their own rules, by network.
+-- A network with a speed here uses these three tables in place of `AREA_SPEEDS`, `AREA_RAMPS` and `AREA_SPACING`.
 sim.NETWORK_SPEEDS = {
 }
 
@@ -156,14 +147,12 @@ sim.NETWORK_RAMPS = {
 sim.NETWORK_SPACING = {
 }
 
--- Paths that change the flight speed as they pass their points, as `[pathId] = { [point index] = speed }`. The speed is flown from that point until a later point of the path changes it.
--- These speeds are not part of the client data, so they come from recorded flights. Up to the first point with a speed the path is flown as one without any.
+-- `[pathId] = { [point] = speed }`: the speed flown from that point until a later one changes it, wherever the path is flown.
+-- Up to the first point with a speed the path is flown as one without any.
 sim.PATH_SPEEDS = {
 }
 
--- The speeds a path is flown at when the flight takes off on it or lands on it, as `[pathId] = { takeoff = { speed of each point }, landing = { speed of each point } }`. They are the speeds of `AREA_RAMPS` for the path: the ramps of the taxi map are not used at the end of the flight where the path has its own.
--- A flight that passes through a taxi node does not take off or land there, it keeps its speed, so these are only used where the flight begins or ends. `PATH_SPEEDS` are used wherever the path is flown.
--- These speeds are not part of the client data, so they come from recorded flights.
+-- `[pathId] = { takeoff = { speeds }, landing = { speeds } }`: the `AREA_RAMPS` of one path, only where a flight begins or ends on it.
 ---@type table<number, TaxiTimerLib-1.0_PathRamp>
 sim.PATH_RAMPS = {
 }

@@ -1,5 +1,4 @@
--- Makes the db files again from the csv files of each game and compares them to the ones of the library: a db file that was not made
--- again after its csv files or the code that makes it changed, or was changed by hand, is not what the csv files give.
+-- Remakes the db files from the csv files and compares: catches a stale or hand-edited db file.
 local ROOT = (TAXITIMER_ROOT or ".") .. "/"
 
 local failures = 0

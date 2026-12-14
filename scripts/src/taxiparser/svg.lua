@@ -1,12 +1,11 @@
--- What the taxi parser draws: the taxi nodes and paths of each map as svg files, from the csv files.
+-- Draws the taxi nodes and paths of each map as svg files.
 
--- the maps the coordinates are rotated and flipped for, others are reported
+-- maps with a known rotation and flip, others are reported
 local KNOWN_MAPS = {} ---@type table<number, boolean>
 for _, map in ipairs({ 3, 12, 9770568, 654135852, -1, 0, 1, 30, 451, 530, 560, 571, 603, 606, 609, 622, 631, 646, 870, 967, 1014, 1116, 1159, 1190, 1191, 1220, 1464, 1473, 1481, 1519, 1529, 1560, 1623, 1642, 1643, 1666, 1669, 1693, 1718, 1795, 1817, 2175, 2222, 2224, 2228, 2305, 1550, 1549, 2481, 2374, 2444, 2454, 2516, 2548, 2552, 2601, 2657, 2706, 2736, 2738, 2735, 2771, 2965, 2694, 3043, 3047, 3075, 2916 }) do
 	KNOWN_MAPS[map] = true
 end
 
--- the colors of the paths
 local PATH_COLORS = {} ---@type string[]
 for r = 64, 254, 32 do
 	for g = 64, 254, 32 do
@@ -16,7 +15,6 @@ for r = 64, 254, 32 do
 	end
 end
 
--- how the svg is laid out
 local PADDING = 500
 local SCALE = 0.25
 local NODE_SCALE = 0.75
@@ -28,7 +26,7 @@ local EDGE_SIZE, EDGE_SIZE_MIN = 5, 1
 ---@class TaxiParserTools
 ---@field csv Csv
 ---@field util ScriptsUtil
----@field alliance number The flag of the taxi nodes of the csv files that the Alliance can use.
+---@field alliance number The csv flag of taxi nodes the Alliance can use.
 ---@field horde number And the Horde.
 
 ---@param class TaxiParser
@@ -84,7 +82,7 @@ return function(class, tools)
 	-- the paths between two different taxi nodes
 	---@param self TaxiParser
 	---@param pdb TaxiParserDrawing
-	---@return table<number, boolean> hasConnections The taxi nodes that have a path.
+	---@return table<number, boolean> hasConnections
 	local function parsePaths(self, pdb)
 		local hasConnections = {} ---@type table<number, boolean>
 		local paths = self.db.taxipath
@@ -209,7 +207,7 @@ return function(class, tools)
 		return pdb
 	end
 
-	---Returns the maps that have taxi nodes, in rising order.
+	---The maps that have taxi nodes, in rising order.
 	---@return number[]
 	function Parser:getMaps()
 		local maps, seen = {}, {} ---@type number[], table<number, boolean>
@@ -323,7 +321,6 @@ return function(class, tools)
 		end
 	end
 
-	---Writes an svg file with the taxi nodes and paths of a map.
 	---@param outfile string
 	---@param map number
 	function Parser:writeSvg(outfile, map)

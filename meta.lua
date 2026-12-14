@@ -1,18 +1,15 @@
 ---@meta
 
----The chat window that messages go to.
 ---@type MessageFrame
 DEFAULT_CHAT_FRAME = nil
 
----The slash commands, by the name an addon gives its command.
 ---@type table<string, fun(message: string?)>
 SlashCmdList = {}
 
----The stopwatch of the game.
 ---@type Frame
 StopwatchFrame = nil
 
----What counts the stopwatch, `timer` is the seconds it shows.
+---`timer` is the seconds it shows.
 ---@type Frame|{ timer: number? }
 StopwatchTicker = nil
 
@@ -26,24 +23,22 @@ function Stopwatch_IsPlaying() end
 ---@param seconds number
 function Stopwatch_StartCountdown(hours, minutes, seconds) end
 
----The pins of the flight paths on the flight map of the game.
 ---@class FlightMapFlightPointPinMixin
 ---@field OnMouseEnter fun(self: FlightMapFlightPointPinMixin)
 FlightMap_FlightPointPinMixin = {}
 
----What the scroll box of the gossip frame has for a button: what kind it is (`GOSSIP_BUTTON_TYPE_OPTION` for an option) and, for an option, what the option is.
+---What the gossip scroll box holds for a button; `info` is for `GOSSIP_BUTTON_TYPE_OPTION`.
 ---@class GossipElementData
 ---@field buttonType number
 ---@field info GossipOptionUIInfo
 
----A button of the gossip frame, which the scroll box that made it can tell what it shows.
+---The scroll box that made the button can tell what it shows.
 ---@class GossipTitleButton : Button
 ---@field GetElementData? fun(self: GossipTitleButton): GossipElementData?
 
 ---@type number
 GOSSIP_BUTTON_TYPE_OPTION = 3
 
----The buttons of the gossip frame, which show a tooltip when hovered.
 ---@class GossipTitleButtonMixin
 ---@field OnEnter fun(self: GossipTitleButton)
 ---@field OnLeave fun(self: GossipTitleButton)
@@ -59,10 +54,9 @@ GossipTitleButtonMixin = {}
 ---@field SetValueChangedCallback fun(self: SettingsSetting, callback: fun(setting: SettingsSetting, value: any))
 
 ---@class SettingsInitializer
----When the control is only available while its parent is. The parent is a control, and the predicate says if this one is available.
+---The control is only available while its parent is and the predicate says so.
 ---@field SetParentInitializer fun(self: SettingsInitializer, parent: SettingsInitializer, modifyPredicate?: fun(): boolean)
 
----What can be chosen in a dropdown, as the game wants it.
 ---@class SettingsControlTextContainer
 ---@field Add fun(self: SettingsControlTextContainer, value: any, label: string, tooltip?: string)
 ---@field GetData fun(self: SettingsControlTextContainer): table[]
@@ -74,14 +68,13 @@ GossipTitleButtonMixin = {}
 
 ---@class SettingsPolyfill
 ---@field VarType SettingsVarType
----Makes a category in the addon settings with the controls in a list.
 ---@field RegisterVerticalLayoutCategory fun(name: string): SettingsCategory, table
----Makes a setting that is kept in `variableTbl[variableKey]`, which gets its default if it has no value.
+---The setting is kept in `variableTbl[variableKey]`.
 ---@field RegisterAddOnSetting fun(category: SettingsCategory, variable: string, variableKey: string, variableTbl: table, variableType: string, name: string, defaultValue: any): SettingsSetting
 ---@field CreateDropdown fun(category: SettingsCategory, setting: SettingsSetting, options: (fun(): table[])|table[], tooltip?: string): SettingsInitializer
 ---@field CreateCheckbox fun(category: SettingsCategory, setting: SettingsSetting, tooltip?: string): SettingsInitializer
 ---@field CreateControlTextContainer fun(): SettingsControlTextContainer
----Shows the category in the addon settings, once all of it is made.
+---Call once the category is complete.
 ---@field RegisterAddOnCategory fun(category: SettingsCategory)
 ---@field RegisterInitializer fun(category: SettingsCategory, initializer: SettingsInitializer)
 Settings = {}
@@ -90,7 +83,7 @@ Settings = {}
 -- MARK: LibEditMode
 --
 
--- The position a frame has when it is moved, the layout is the one of the Edit Mode that is active.
+-- `layoutName` is the active Edit Mode layout.
 ---@alias LibEditModePositionCallback fun(frame: Frame, layoutName: string, point: FramePoint, x: number, y: number)
 
 -- Where a frame is until it is moved.
@@ -99,10 +92,9 @@ Settings = {}
 ---@field x number
 ---@field y number
 
--- The events of the Edit Mode and what they tell.
 ---@alias LibEditModeEvent "enter"|"exit"|"layout"|"create"|"rename"|"delete"
 
--- A setting that is shown in the dialog of a frame. The getter is given the layout and gives the value, the setter is given the layout, the new value and if it was a reset.
+-- A setting in the dialog of a frame.
 ---@class LibEditModeSetting
 ---@field kind number One of `SettingType`.
 ---@field name string The label.
@@ -167,29 +159,25 @@ Settings = {}
 ---@field Divider number
 ---@field Expander number
 
--- The methods of `LibEditMode` that are used, called with `:`.
--- On the games that have no Edit Mode what stands in for it does nothing, and `IsInEditMode` is false.
+-- The `LibEditMode` methods in use. Without Edit Mode the stand-in does nothing and `IsInEditMode` is false.
 ---@class LibEditModePolyfill
 ---@field SettingType LibEditModeSettingType
----Makes a frame something that can be moved in the Edit Mode. `callback` is told every time it is moved, `default` is where it is until then, and `name` is what the Edit Mode calls it (the name of the frame if there is none).
+---`callback` on every move, `default` position until then, `name` defaults to the frame's.
 ---@field AddFrame fun(self: LibEditModePolyfill, frame: Frame, callback: LibEditModePositionCallback, default: LibEditModeDefaultPosition, name?: string)
----The settings shown in the dialog of a frame that was added.
 ---@field AddFrameSettings fun(self: LibEditModePolyfill, frame: Frame, settings: LibEditModeSettingObject[])
----The buttons shown in the dialog of a frame that was added.
 ---@field AddFrameSettingsButtons fun(self: LibEditModePolyfill, frame: Frame, buttons: LibEditModeButton[])
----Enables or disables a setting by its name, it stays shown.
+---The setting stays shown.
 ---@field EnableFrameSetting fun(self: LibEditModePolyfill, frame: Frame, settingName: string)
 ---@field DisableFrameSetting fun(self: LibEditModePolyfill, frame: Frame, settingName: string)
----Draws the dialog again, for when what a setting says changed from somewhere else.
+---Redraws the dialog after a setting changed elsewhere.
 ---@field RefreshFrameSettings fun(self: LibEditModePolyfill, frame: Frame)
----Tells when the Edit Mode is entered (`enter`) or left (`exit`), and when the layout changes (`layout`, also at login, with the name and index of the layout). The others are `create`, `rename` and `delete` of a layout.
+---`layout` also fires at login, with the name and index of the layout.
 ---@field RegisterCallback fun(self: LibEditModePolyfill, event: LibEditModeEvent, callback: fun(...))
----If the Edit Mode is open.
 ---@field IsInEditMode fun(self: LibEditModePolyfill): boolean
----The layout that is active, nothing until the server has given it (use the `layout` callback).
+---Nil until the server has given it (use the `layout` callback).
 ---@field GetActiveLayout fun(self: LibEditModePolyfill): number?
 ---@field GetActiveLayoutName fun(self: LibEditModePolyfill): string?
----What was given to `AddFrame` as the default position.
+---As given to `AddFrame`.
 ---@field GetFrameDefaultPosition fun(self: LibEditModePolyfill, frame: Frame): LibEditModeDefaultPosition?
 
 --
@@ -205,7 +193,6 @@ Settings = {}
 ---@field whileDead? boolean
 ---@field hideOnEscape? boolean
 
----The dialogs of the game, by name.
 ---@type table<string, StaticPopupDialog>
 StaticPopupDialogs = {}
 

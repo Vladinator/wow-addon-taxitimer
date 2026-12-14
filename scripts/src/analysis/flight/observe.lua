@@ -1,4 +1,4 @@
--- What the simulation of the addon says about a flight, going by the points it flies now, and the speeds the flight was seen to fly each path at.
+-- What the simulation says about a flight, and the speeds the flight was seen to fly each path at.
 
 ---@param ctx AnalysisContext
 ---@param class FlightAnalysis
@@ -7,14 +7,14 @@ return function(ctx, class)
 	local Flight = class
 
 	local abs, floor, max, min = math.abs, math.floor, math.max, math.min
-	local LEG_MIN_SEEN = 0.8 -- share of the yards of a path that must be seen for what it is off by to count
-	local LOOK_YARDS = 150 -- how far from the curve we can be and still be on it
-	local LOOK_REACH = 1.5 -- times the speed we fly at is as far as we get between two looks
+	local LEG_MIN_SEEN = 0.8 -- share of a path's yards that must be seen for what it is off by to count
+	local LOOK_YARDS = 150 -- yards from the curve we can be and still be on it
+	local LOOK_REACH = 1.5 -- times our speed is the most we get between two looks
 	local LOOK_SLACK = 30 -- yards more than that, for where we are not seen exactly
-	local LOOK_NEAR = 10 -- yards nearer the curve we must be further along than could be flown to be put there
+	local LOOK_NEAR = 10 -- yards nearer the curve a spot beyond that reach must be to be taken
 	local hypot = ctx.util.hypot
 
-	-- The points the flight goes through and how far it is between them, from the simulation of the addon.
+	-- The geometry the simulation gives the route.
 	---@return TaxiTimerLib-1.0_FlightGeometry?
 	function Flight:geometry()
 		if self._geometry == nil then
@@ -28,7 +28,7 @@ return function(ctx, class)
 		return self._geometry or nil
 	end
 
-	-- The taxi nodes the flight goes past in the order they are flown, with the ones the game did not give as part of the route (the simulation finds them).
+	-- With the taxi nodes the game left out of the route, which the simulation finds.
 	---@return number[]
 	function Flight:flownNodes()
 		local geometry = self:geometry()
@@ -49,7 +49,6 @@ return function(ctx, class)
 		return flown
 	end
 
-	-- how far along the curve each of its points is
 	---@param lib TaxiTimerLib-1.0
 	---@param curve TaxiTimerLib-1.0_Point[]
 	---@return number[] along
@@ -78,17 +77,16 @@ return function(ctx, class)
 	---A path of a flight, with the corner to the next one.
 	---@class FlightLeg
 	---@field path number
-	---@field seen number The seconds the flight was seen on it, 0 where too little of it was seen to tell.
-	---@field sim number The seconds the simulation gives for as much of it as was seen.
-	---@field yards number The yards of it in the simulation.
+	---@field seen number Seconds seen on it, 0 where too little was seen.
+	---@field sim number Simulated seconds for as much as was seen.
+	---@field yards number In the simulation.
 
-	---One time we looked at where the flight was along a curve.
+	---Where the flight was along a curve at one sample.
 	---@class FlightLook
 	---@field t number
-	---@field along number How far along the curve we were.
+	---@field along number Yards along the curve.
 	---@field speed number
 
-	-- how far along the curve we were each time we looked
 	---@param self FlightAnalysis
 	---@param points TaxiTimerLib-1.0_TaxiPathNode[]
 	---@param curve TaxiTimerLib-1.0_Point[]
@@ -101,7 +99,7 @@ return function(ctx, class)
 		local last ---@type FlightLook?
 		for _, s in ipairs(self.track) do
 			if self:sameMap(s.map, map) then
-				-- where the curve turns back on itself the way out is as near as the way in, so we are not put further along than could be flown since the last look
+				-- a curve that turns back is as near on the way out: stay within what could be flown
 				local reach = last and last.along + (s.t - last.t) * max(s.speed, last.speed) * LOOK_REACH + LOOK_SLACK
 				local best, within
 				for k = at, min(#curve - 1, at + 39) do
@@ -117,7 +115,7 @@ return function(ctx, class)
 						within = { distance = distance, k = k, t = t }
 					end
 				end
-				-- much nearer to further along is a jump or a corner that was cut, and we are where we are nearest
+				-- much nearer beyond that is a jump or a cut corner
 				if within and within.distance <= best.distance + LOOK_NEAR then
 					best = within
 				end
@@ -133,7 +131,7 @@ return function(ctx, class)
 		return seen
 	end
 
-	-- the speed each stretch between two points was flown at for most of it
+	-- the median speed seen on each stretch between two points
 	---@param self FlightAnalysis
 	---@param points TaxiTimerLib-1.0_TaxiPathNode[]
 	---@param starts number[]
@@ -157,7 +155,7 @@ return function(ctx, class)
 		end
 	end
 
-	-- the speed when first seen is what the first point set, each change after it is what the point we passed between two looks set
+	-- the first speed seen is of the first point, each change of the point passed between two looks
 	---@param self FlightAnalysis
 	---@param kept number[]
 	---@param starts number[]
@@ -190,7 +188,7 @@ return function(ctx, class)
 		return changes
 	end
 
-	-- what was seen of each path the points are on: the speeds it was flown at, which of its points were flown, and the seconds and yards flown on it
+	-- per path: the speeds flown, the points flown, and the seconds and yards on it
 	---@param points TaxiTimerLib-1.0_TaxiPathNode[]
 	---@param kept number[]
 	---@param starts number[]
@@ -248,7 +246,7 @@ return function(ctx, class)
 		local along = lengthAlong(self.lib, curve)
 		local kept = keptPoints(points, starts)
 		local seen = lookAlong(self, points, curve, along)
-		-- the speeds of the sim file are the ones before the share of a path the flight has flown on from
+		-- sim file speeds are the ones before the share of a path flown on from
 		local point = 1
 		for _, look in ipairs(seen) do
 			while points[point + 1] and along[starts[point + 1]] <= look.along do
@@ -283,15 +281,14 @@ return function(ctx, class)
 			if #curve >= 2 and #points >= 2 then
 				observeSegment(self, points, curve, starts, intervals, numBefore, paths, shares)
 			end
-			-- the stretches of the next segment come after the stretches between the points of this one
+			-- the stretches of the next segment come after these
 			numBefore = numBefore + max(0, #points - 1)
 		end
 		return paths, intervals
 	end
 
-	-- the speed flown from each point where the speed changed, as `{ [path id] = { speeds = { [point index] = speed }, first, last, unsure, time, distance } }`, and a list of the stretches between the points of the flight in the order they are flown
-	-- the stretches are `{ path, point, yards, speed }` where the speed is the speed flown for most of it to the nearest 5, or nil if we did not see it
-	-- the game changes the speed as it passes a point, so where we were when the speed changed tells us which point it was
+	-- The speeds by path and the stretches in order (speed nil if not seen).
+	-- The game changes speed as it passes a point: where we were at a change tells which point.
 	---@return table<number, PathObservation> paths
 	---@return FlownStretch[] intervals
 	function Flight:observe()
@@ -307,11 +304,11 @@ return function(ctx, class)
 		return paths, intervals
 	end
 
-	-- Where the time of the flight goes with the tables the simulation has now: the seconds seen on each path it flew and the seconds the simulation gives for it, in the order they are flown.
-	-- A path has the corner to the next one with it. Not kept, as it is asked for with changes to the simulation in place.
-	---@return FlightLeg[]? legs Nothing where the game gave no positions or the simulation has no flight for the route.
-	---@return number? rest The seconds of the flight that are not on a path that was seen, less the seconds the simulation gives for that.
-	---@return number? whole The seconds the whole flight is off by.
+	-- Seconds seen and simulated per path, in order; a path includes the corner to the next.
+	-- Not cached: it is asked for with changes to the simulation in place.
+	---@return FlightLeg[]? legs Nil without positions or a simulated flight.
+	---@return number? rest Seconds off outside the seen paths.
+	---@return number? whole Seconds the whole flight is off by.
 	function Flight:legs()
 		if self.noPosition or not self.record.area or not self.record.route then
 			return
@@ -342,8 +339,8 @@ return function(ctx, class)
 				leg.yards = leg.yards + info.steps[step].distance
 			end
 		end
-		-- the seconds of the simulation are for as much of the path as was seen, and a path that was mostly not seen tells nothing
-		-- what is left of the flight is compared as one, so the simulation flying where the flight was not is not lost
+		-- simulated seconds are scaled to what was seen; a path mostly unseen tells nothing
+		-- the rest of the flight is compared as one, to keep what the simulation flies elsewhere
 		local rest = (self.actual - self.jumpTime) - info.duration
 		for _, leg in ipairs(legs) do
 			local share = leg.yards > 0 and seen[leg.path] and seen[leg.path].distance / leg.yards or 0
@@ -357,11 +354,10 @@ return function(ctx, class)
 		return legs, rest, abs(self.actual - self.jumpTime - info.duration)
 	end
 
-	-- The seconds the paths of the flight are off by in all, with the tables the simulation has now.
-	-- This is what a change is judged by: the time of the whole flight can be right while its paths are not, where one is too long and another too short.
-	-- It is never less than what the whole flight is off by.
-	---@return number? seconds Nothing where no path of it was seen.
-	---@return number? whole What the whole flight is off by, which a change is not to make worse either: where a path ends is not seen as well as how long the flight took.
+	-- Seconds the paths are off by in all, never less than the whole flight: what a change is judged by.
+	-- The whole can be right while one path is too long and another too short.
+	---@return number? seconds Nil where no path was seen.
+	---@return number? whole Not to get worse either: where a path ends is seen less well than the duration.
 	function Flight:pathsOff()
 		local legs, rest, whole = self:legs()
 		local off, any = 0, false

@@ -1,4 +1,4 @@
--- The flights the GPS follows: one that is asked for warms up until the player is on the taxi, goes on while the player is, and ends when the player is off it. The GPS runs from the core.lua of the addon with a stand-in for the game.
+-- The GPS of core.lua with a stand-in for the game: a flight warms up, goes on while on the taxi, ends off it.
 local ROOT = (TAXITIMER_ROOT or ".") .. "/"
 local failures = 0
 local function check(ok, what)
@@ -55,7 +55,7 @@ local function rig()
   local to = text:find("---@class State", from, true)
   local chunk = assert(load(text:sub(from, to - 1) .. "\nreturn GPS", "gps", "t", env))
   r.GPS = chunk()
-  -- the clock goes on in steps of half a second, and the tickers that are alive run
+  -- the clock advances in half seconds, running the live tickers
   function r.advance(seconds)
     for _ = 1, seconds * 2 do
       r.now = r.now + 0.5
@@ -146,7 +146,7 @@ do
   check(count(r.log, "R.Start 2") == 1 and r.alive() == 1, "and the new one warms up")
 end
 
--- a loading screen during the flight: the flight waits, so its times move on by it and the timer is set back to what it showed
+-- a loading screen in flight: times shift by it, the timer is set back
 do
   local r = rig()
   r.GPS:Request(1209, flight(1))

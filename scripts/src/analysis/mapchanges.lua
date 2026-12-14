@@ -1,10 +1,9 @@
--- Lists where the recorded flights went from one map to another, with what was seen there: how long the flight was held up (a loading
--- screen), how far it was moved, and what the taxi data and the library make of it. A change the library flies through that moved the
--- flights is one it has wrong, as is one the library jumps that the flights flew.
+-- Lists where the recorded flights went from one map to another, and what the library does there.
+-- Wrong: a change the library flies through that moved the flights, or one it jumps that they flew.
 
-local HELD_SECONDS = 2 -- seconds between two samples for the flight to have been held up, they are half a second apart
-local MOVED_YARDS = 60 -- yards between two samples for the flight to have been set down elsewhere, where that is also more than it flies in the time
-local MOVED_TIMES = 3 -- how many times what it flies in the time that is
+local HELD_SECONDS = 2 -- seconds between two samples for the flight to have been held up (samples are 0.5 sec apart)
+local MOVED_YARDS = 60 -- yards between two samples for the flight to have been set down elsewhere
+local MOVED_TIMES = 3 -- and times what it flies in that time
 
 ---What the flights saw going from one map to another.
 ---@class MapChange
@@ -12,10 +11,10 @@ local MOVED_TIMES = 3 -- how many times what it flies in the time that is
 ---@field from number
 ---@field to number
 ---@field flights number[]
----@field held number[] The least and the most seconds between the samples either side of it.
----@field moved number[] The least and the most yards between them, seen from above.
+---@field held number[] Least and most seconds between the samples either side.
+---@field moved number[] Least and most yards between them, seen from above.
 ---@field jumped boolean If a flight was set down further on than it could have flown.
----@field apart? number The yards between the points of the path either side of it, nothing where the paths do not change map there.
+---@field apart? number Yards between the path points either side, nil where the paths do not change map there.
 ---@field level? number And seen from above.
 ---@field flies? boolean If the library flies from the one to the other.
 ---@field route string The route of the first flight that was seen there.
@@ -32,7 +31,7 @@ return function()
 			local track, points = a.track, a.record.points or {}
 			for j = 2, a.noPosition and 0 or #track do
 				local before, after = track[j - 1], track[j]
-				-- a flight that landed is on the map of where it landed, which is not a change of map on the way
+				-- a landed flight is on the map of where it landed: not a change on the way
 				if before.map ~= after.map and after.speed > 0 then
 					local key = format("%s %d %d", a.data.client, before.map, after.map)
 					local change = changes[key]

@@ -1,21 +1,17 @@
 ---@meta
 
--- What the scripts in this folder use of Lua that the settings of the addon do not have.
--- The addon runs in the game, which has less of Lua than the scripts do (no files, no operating system, no way to load more lua), so the language server is told to leave those out for the addon.
---
--- The scripts run in any version of Lua from 5.1 and up, so what only some versions have is declared too, and `shim.lua` smooths over the differences.
--- This file is only for the language server, nothing runs it.
+-- Declares the Lua the scripts use that the addon settings leave out (files, os, loading), for any Lua version.
+-- Only for the language server, nothing runs it.
 
----The arguments the script was started with, the script itself is `arg[0]`.
+---The script itself is `arg[0]`.
 ---@type string[]
 arg = {}
 
----Runs the lua in a file.
 ---@param filename? string
 ---@return any ...
 function dofile(filename) end
 
----Loads a chunk, the environment (`env`) and the mode are not in Lua 5.1.
+---`mode` and `env` are not in Lua 5.1.
 ---@param chunk string|fun(): string?
 ---@param chunkname? string
 ---@param mode? string `"t"` for text.
@@ -24,14 +20,14 @@ function dofile(filename) end
 ---@return string? errorMessage
 function load(chunk, chunkname, mode, env) end
 
----Loads a chunk from a string, only in Lua 5.1 (and LuaJIT).
+---Only in Lua 5.1 (and LuaJIT).
 ---@param chunk string
 ---@param chunkname? string
 ---@return (fun(...: any): any ...)? chunk
 ---@return string? errorMessage
 function loadstring(chunk, chunkname) end
 
----Sets the globals of a function, only in Lua 5.1 (and LuaJIT).
+---Only in Lua 5.1 (and LuaJIT).
 ---@param f function|integer
 ---@param env table
 ---@return function
@@ -59,7 +55,6 @@ function io.stderr:write(...) end
 ---@return iofile
 function io.open(name, mode) end
 
----Runs a command and reads what it writes.
 ---@param command string
 ---@param mode? string
 ---@return iofile?
@@ -82,7 +77,7 @@ function os.date(format, time) end
 ---@return string? errorMessage
 function os.remove(filename) end
 
----@return string name A file name that can be used for a file that is only needed for now.
+---@return string name
 function os.tmpname() end
 
 ---@param command? string
@@ -92,5 +87,5 @@ function os.tmpname() end
 function os.execute(command) end
 
 ---@class packagelib
----@field config string The separators that are used for paths, the first one is the one between folders (`\` in Windows).
+---@field config string The first character separates folders (`\` in Windows).
 package = {}

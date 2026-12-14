@@ -1,4 +1,4 @@
--- Runs the analysis on a few recorded flights with a sim file that lacks what they show, to see that it suggests it.
+-- The analysis on recorded flights with a sim file that lacks what they show: it must suggest it.
 local ROOT = (TAXITIMER_ROOT or ".") .. "/"
 
 local failures = 0
@@ -19,7 +19,7 @@ local function write(path, text)
   f:close()
 end
 
--- what the analysis prints for the flights of an archive, with a sim file
+-- what the analysis prints for an archive and a sim file
 local function analyze(archive, sim, option)
   local command = string.format('""%s" "%sscripts/analyze.lua" "--archive=%s" "--sim=%s" %s 2>&1"', arg[-1], ROOT, archive, sim, option or "")
   local pipe = assert(io.popen(command))
@@ -28,7 +28,7 @@ local function analyze(archive, sim, option)
   return out
 end
 
--- the sim file of the game without the lines that match one of the patterns
+-- the sim file of the game without the lines matching the patterns
 local function simWithout(patterns)
   local text = read(ROOT .. "libs/TaxiTimerLib/sim_mainline.lua"):gsub("\r\n", "\n")
   for _, pattern in ipairs(patterns) do
@@ -39,7 +39,7 @@ local function simWithout(patterns)
   return path
 end
 
--- an archive without some of its flights (by where they are in it), the flights begin at a line of two tabs and a bracket
+-- an archive without some flights (by position); a flight begins at two tabs and a bracket
 local function archiveWithout(archive, leaveOut)
   local text = read(archive)
   local starts = {}
@@ -61,7 +61,7 @@ local function archiveWithout(archive, leaveOut)
   return path
 end
 
--- a path gets the speeds it is flown at taking off and landing, from a flight of it alone as well as with one that went on
+-- a path gets its take-off and landing speeds, from a flight of it alone or one that went on
 do
   local flights = ROOT .. "scripts/tests/data/passthrough_flights.lua"
   local sim = simWithout({ "\t%[6644%] = [^\n]*\n", "\t%[6650%] = [^\n]*\n" })
@@ -78,7 +78,7 @@ do
   os.remove(sim)
 end
 
--- one path from a taxi node that is flown slower is the path, not the mount of the taxi node, where the other paths from it are not
+-- one slow path from a taxi node whose other paths are not slow is the path, not the node's mount
 do
   local flights = ROOT .. "scripts/tests/data/node_or_path_flights.lua"
   local sim = simWithout({ "\t%[5360%] = [^\n]*\n" })
@@ -89,7 +89,7 @@ do
   os.remove(sim)
 end
 
--- a path that is flown slower on a flight that cuts corners the simulation does not: one makes up for the other, so the speeds and the corners are both written, each from one flight
+-- a slow path on a flight that cuts unknown corners: each hides the other, both are written
 do
   local flights = ROOT .. "scripts/tests/data/hidden_corner_flights.lua"
   local sim = simWithout({ "\t%[5867%] = [^\n]*\n", "\t%[1856%] = { %-%-[^\n]*\n[^\n]*\n\t},\n", "\t\t%[1856%] = { %[1880%][^\n]*\n" })
@@ -97,7 +97,7 @@ do
   check(out:find("add to PATH_SPEEDS:    [5867] = ", 1, true) ~= nil, "the speeds of the path are suggested")
   check(out:find("add to NODE_JOINS:    [1856] = { [1942] = { [1858] = { 9, 4 } } }", 1, true) ~= nil, "and the corner of the long flight")
   check(read(sim):find("[1942] = { [1858] = { 9, 4 } }", 1, true) ~= nil, "which is written from the one flight that flew it")
-  -- no flight went on from the taxi node past another, so it can be its mount too: that is said and not written
+  -- no flight went on past another taxi node, so it may be the node's mount: said, not written
   check(out:find("add to NODE_SPEEDS:    [1880] = 35", 1, true) ~= nil and out:find("no flight from this taxi node went on past another", 1, true) ~= nil, "a speed of a taxi node that can be the speed of its paths says so")
   check(read(sim):find("\t[1880] = 35", 1, true) == nil, "and is not written")
   -- what was written is not taken out again
@@ -106,7 +106,7 @@ do
   os.remove(sim)
 end
 
--- the audit makes the entries again in a copy: it says what the flights give and leaves the sim file alone
+-- the audit remakes the entries in a copy and leaves the sim file alone
 do
   local simFile = ROOT .. "libs/TaxiTimerLib/sim_mainline.lua"
   local before = read(simFile)
@@ -122,7 +122,7 @@ do
   check(read(simFile) == before, "the sim file is as it was")
 end
 
--- the routine: the changes, the check against the baseline, the audit and what is left, in one run
+-- the routine: changes, baseline check, audit and what is left, in one run
 do
   local flights = ROOT .. "scripts/tests/data/hidden_corner_flights.lua"
   local sim = simWithout({ "\t%[5867%] = [^\n]*\n" })
@@ -136,7 +136,7 @@ do
   os.remove(baseline)
 end
 
--- a flight that flies the rest slower once it has flown on from a path gives that path its share, and no other path one
+-- a flight that is slower after a path gives that path its share, and no other path one
 do
   local flights = ROOT .. "scripts/tests/data/share_flights.lua"
   local sim = simWithout({ "\t%[9761%] = 0%.8,[^\n]*\n" })
@@ -161,7 +161,7 @@ do
   os.remove(sim)
 end
 
--- where the way in and the way out of a taxi node are close, the seconds of a flight are on the path it was on
+-- where the ways in and out of a taxi node are close, a flight's seconds go to the path it was on
 do
   local flights = ROOT .. "scripts/tests/data/corner_flights.lua"
   local sim = simWithout({})
@@ -176,7 +176,7 @@ do
   os.remove(sim)
 end
 
--- a slow start that a flight through the taxi node flies too is of the path, not of taking off, also where the flight alone has it as the sim file does
+-- a slow start a through flight also flies is of the path, not take-off, even if the lone flight fits the sim file
 do
   local flights = ROOT .. "scripts/tests/data/slow_start_flights.lua"
   local sim = simWithout({ "\t%[5063%] = [^\n]*\n" })
@@ -187,7 +187,7 @@ do
   os.remove(sim)
 end
 
--- a flight that flew the first part of a path gives the speeds of the points it flew, not only how it takes off
+-- a flight of the first part of a path gives the speeds of the points it flew, not only the take-off
 do
   local flights = ROOT .. "scripts/tests/data/slow_start_flights.lua"
   local sim = simWithout({ "\t%[4280%] = [^\n]*\n" })
@@ -197,7 +197,7 @@ do
   os.remove(sim)
 end
 
--- a taxi map whose flights fly speeds between the ones to the nearest 5 gets those, and a path that nets out against the speed of the taxi map is still given its speeds
+-- a taxi map flown at speeds off the nearest 5 gets those; a path that nets out still gets its speeds
 do
   local flights = ROOT .. "scripts/tests/data/share_flights.lua"
   local sim = simWithout({ "\t%[9764%] = [^\n]*\n" })
@@ -207,7 +207,7 @@ do
   os.remove(sim)
 end
 
--- a slow end that a flight flying on does not fly is of landing, and the slow start is of taking off only up to the point a flight from another way flies slow too
+-- a slow end not flown when flying on is landing; a slow start is take-off only up to where others are slow too
 do
   local flights = ROOT .. "scripts/tests/data/landing_end_flights.lua"
   local sim = simWithout({ "\t%[4447%] = [^\n]*\n" })
@@ -219,7 +219,7 @@ do
   os.remove(sim)
 end
 
--- a flight that cut the corner onto a path and passed one of its first points on the way is seen to fly the path to where it left it
+-- a flight that cut the corner onto a path past one of its first points flies the path to where it left it
 do
   local flights = ROOT .. "scripts/tests/data/cut_onto_flights.lua"
   local sim = simWithout({ "\t\t%[2102%] = { %[2138%] = [^\n]*\n", "\t\t%[2137%] = { %[2089%] = [^\n]*\n" })
@@ -229,7 +229,7 @@ do
   os.remove(sim)
 end
 
--- a path every flight flies slow is slow by itself, however the flights got to it: it gets speeds, and the path before it no share
+-- a path every flight flies slow gets speeds, and the path before it no share
 do
   local flights = ROOT .. "scripts/tests/data/tunnel_flights.lua"
   local sim = simWithout({ "\t%[9382%] = [^\n]*\n" })
@@ -240,7 +240,7 @@ do
   os.remove(sim)
 end
 
--- a taxi node that is flown past on all of both paths gets that as its corner, and one where the flight only came near the last points gets it without them
+-- a node passed along all of both paths gets that corner; one only neared at the last points gets it without them
 do
   local flights = ROOT .. "scripts/tests/data/whole_corner_flights.lua"
   local sim = simWithout({ "\t\t%[166%] = { %[597%] = [^\n]*\n" })
@@ -251,7 +251,7 @@ do
   os.remove(sim)
 end
 
--- the take off of a path and the corner at its end that make up for each other: each alone leaves the flights further off, so the path is judged with the corner as it was flown
+-- a path's take-off and the corner at its end offset each other: the path is judged with the corner as flown
 do
   local flights = ROOT .. "scripts/tests/data/joint_flights.lua"
   local sim = simWithout({ "\t%[6836%] = [^\n]*\n", "\t\t%[2086%] = { %[2097%] = [^\n]*\n" })
@@ -261,7 +261,7 @@ do
   os.remove(sim)
 end
 
--- an isolated network two routes are recorded of gets entries of its own where its flights are closer with them than with those of its taxi map, one route is not enough to tell
+-- a network with two recorded routes gets its own entries where they fit better; one route is not enough
 do
   local flights = ROOT .. "scripts/tests/data/network_flights.lua"
   local sim = simWithout({ "\t%[1838%] = [^\n]*\n" })

@@ -1,5 +1,4 @@
--- Runs the taxi map of the game API of the library with a stand-in for the game: a flight master whose taxi map lists two taxi
--- nodes, and a third that is only listed on another map (like the ones of Zaralek Cavern from the Dragon Isles).
+-- The taxi map of the game API with a stand-in for the game: two taxi nodes listed, a third only on another map.
 local ROOT = (TAXITIMER_ROOT or ".") .. "/"
 
 local failures = 0
@@ -16,7 +15,7 @@ end
 
 local CURRENT, REACHABLE = 0, 1
 
--- the game: taxi map 10 with the taxi nodes at slots 1 and 2, and the zone 20 with the one at slot 3
+-- taxi map 10 with the taxi nodes at slots 1 and 2, and zone 20 with the one at slot 3
 local function rig()
   local r = { asked = {}, at = 1 }
   local function nodes(mapID)
@@ -62,7 +61,7 @@ local function rig()
   return r
 end
 
--- the taxi node we are at is the one of the taxi map as it is opened, not the one of the last time
+-- the taxi node we are at is that of the taxi map as opened, not of last time
 do
   local r = rig()
   r.api.UpdateTaxiMap(true)
@@ -74,7 +73,7 @@ do
   check(r.api.TaxiMap.from.nodeID == 102, "and read again when it opens at another taxi node")
 end
 
--- a slot on another map is found by asking the game, without a frame showing that map
+-- a slot on another map is found by asking the game, without showing that map
 do
   local r = rig()
   r.api.UpdateTaxiMap(true)

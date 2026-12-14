@@ -1,20 +1,20 @@
 -- When the flights reached the taxi nodes along their way, for `--checkpoints`.
--- The bar of the addon shows a taxi node of the route where the simulation says it is reached, and the stop that can be asked for there. The time of the whole flight can be right while that is not, for example where the simulation flies into a city that the game flies past, so this looks at each taxi node a flight passed: the seconds the simulation gives for it against the seconds the flight really took to be at the same point.
+-- The whole flight can be right while where the bar shows a taxi node is not.
 
-local MIN_SECONDS = 3 -- how many seconds a taxi node is off by to be listed
+local MIN_SECONDS = 3 -- seconds a taxi node is off by to be listed
 local MAX_LISTED = 40
-local MIN_DIVERGE_YARDS = 50 -- yards the simulation puts a taxi node from where the flight left the track of the one that landed to be listed
+local MIN_DIVERGE_YARDS = 50 -- yards from the simulated taxi node to where the flight left the lander's track, to be listed
 
----A taxi node that a flight flew past, with when the simulation and the flight reached it.
+---A taxi node a flight flew past.
 ---@class AnalysisCheckpoint
 ---@field flight FlightAnalysis
 ---@field node number
 ---@field name string
 ---@field simulated number Seconds after take off the simulation gives.
----@field flown? number Seconds after take off the flight was at the point of the simulation, `nil` if it never was near it.
+---@field flown? number Seconds after take off the flight was at the point of the simulation, `nil` if never near it.
 ---@field offBy? number `flown - simulated`.
----@field away? number Yards the flight was from the point of the simulation at its closest, when it never was near it.
----@field wholeOff number How many seconds the whole flight is off by with the simulation.
+---@field away? number Yards from the point of the simulation at its closest, when never near it.
+---@field wholeOff number Seconds the whole flight is off by.
 
 ---@param ctx AnalysisContext
 ---@return fun(analyses: FlightAnalysis[])
@@ -27,13 +27,12 @@ return function(ctx)
 		print(format(text, ...))
 	end
 
-	---The taxi nodes of the flights that were passed without landing.
 	---@param analyses FlightAnalysis[]
 	---@return AnalysisCheckpoint[]
 	local function collect(analyses)
 		local found = {} ---@type AnalysisCheckpoint[]
 		for _, a in ipairs(analyses) do
-			-- the time between the samples is not known across a loading screen, and where the game has no positions there is nothing to tell where the flight was
+			-- no time between samples across a loading screen, no place without positions
 			if not a.incomplete and not a.noPosition and a.jumpTime == 0 then
 				local info = a:replay()
 				local whole = a:errorNow()
@@ -62,10 +61,10 @@ return function(ctx)
 		return found
 	end
 
-	---Where a flight that passed a taxi node left the track of a flight that landed there, which is where the route divides.
+	---Where a flight that passed a taxi node left the track of one that landed there: where the route divides.
 	---@class AnalysisDivergence
 	---@field flight FlightAnalysis The flight that passed the taxi node.
-	---@field lander FlightAnalysis The flight that landed at it, arriving from the same taxi node.
+	---@field lander FlightAnalysis The flight that landed at it, from the same taxi node.
 	---@field node number
 	---@field from number
 	---@field name string
@@ -73,9 +72,9 @@ return function(ctx)
 	---@field simulated number Seconds after take off the simulation gives for the taxi node.
 	---@field yards number How far the place it left the track is from the point of the simulation.
 	---@field wholeOff number
-	---@field confirmed boolean If the flight was at the point of the simulation when the simulation says it is, so the taxi node is reached where and when the simulation says whatever the track of the flight that landed does.
+	---@field confirmed boolean If the flight was at the point of the simulation when it says: right whatever the lander's track does.
 
-	---The flights that passed a taxi node with the flights that landed at it coming from the same taxi node, and where the first left the track of the second.
+	---Passers of a taxi node paired with landers from the same one, and where they left the lander's track.
 	---@param analyses FlightAnalysis[]
 	---@return AnalysisDivergence[]
 	local function divergences(analyses)

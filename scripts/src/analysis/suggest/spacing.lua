@@ -1,11 +1,11 @@
--- If flying slower where the points are close to each other brings the estimates closer to how long the flights took, as `AREA_SPACING` (`NETWORK_SPACING` for the flights of a network).
+-- Whether flying slower where points are close fits better, as `AREA_SPACING` (`NETWORK_SPACING` for a network).
 
----The speeds by the length of a stretch as `{ yards, speed }` in rising order.
+---`{ yards, speed }` by stretch length, in rising order.
 ---@alias SuggestSpacing number[][]
 
-local SPACING_YARDS = { 30, 45, 60, 80, 100, 130, 170, 220, 300 } -- the lengths a stretch between two points is sorted by when looking for the speed it is flown at
-local SPACING_MIN_FLIGHTS = 5 -- flights needed on a taxi map before speeds by the length of the stretches are suggested for it
-local SPACING_MIN_SECONDS = 1 -- seconds the flights must get closer to their estimates on average before other speeds by length are suggested
+local SPACING_YARDS = { 30, 45, 60, 80, 100, 130, 170, 220, 300 } -- yards, the stretch lengths a speed is looked for at
+local SPACING_MIN_FLIGHTS = 5 -- flights a taxi map needs before speeds by length are suggested
+local SPACING_MIN_SECONDS = 1 -- seconds closer on average before other speeds by length are suggested
 
 ---@param _ AnalysisContext
 ---@param common table
@@ -17,7 +17,7 @@ return function(_, common)
 
 	local spacing = {}
 
-	---@param speeds number[] The speed for each of `SPACING_YARDS`.
+	---@param speeds number[] One for each of `SPACING_YARDS`.
 	---@param cruise number
 	---@return SuggestSpacing
 	local function spacingFromSpeeds(speeds, cruise)
@@ -30,11 +30,11 @@ return function(_, common)
 		return result
 	end
 
-	-- the speeds by the length of the stretches that bring the estimates of the flights closest to how long they took
+	-- the speeds by stretch length that fit the flights best
 	---@param lib TaxiTimerLib-1.0
 	---@param area number
-	---@param name SuggestTable The table the speeds are tried in.
-	---@param key number The taxi map or the network they are for.
+	---@param name SuggestTable The table they are tried in.
+	---@param key number The taxi map or the network.
 	---@param flights SuggestFlight[]
 	---@param cruise number
 	---@return SuggestSpacing

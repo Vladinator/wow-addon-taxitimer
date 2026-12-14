@@ -1,9 +1,9 @@
--- Small helpers the scripts share. They only use what every version of Lua from 5.1 and up has.
+-- Small helpers the scripts share.
 
----A list of values by a key that remembers the order the keys were added in.
+---Lists of values by key, in the order the keys were added.
 ---@class AnalysisGroups
----@field order string[] The keys in the order they were added.
----@field byKey table<string, any[]> The values of each key.
+---@field order string[]
+---@field byKey table<string, any[]>
 
 ---@class ScriptsUtil
 local util = {}
@@ -13,7 +13,6 @@ util.INF = math.huge
 
 local floor, abs, sqrt = math.floor, math.abs, math.sqrt
 
----The distance of a step.
 ---@param dx number
 ---@param dy number
 ---@return number
@@ -21,7 +20,7 @@ function util.hypot(dx, dy)
 	return sqrt(dx * dx + dy * dy)
 end
 
----Rounds to the number of decimals, halves away from zero.
+---Halves round away from zero.
 ---@param value number
 ---@param decimals? number
 ---@return number
@@ -33,7 +32,7 @@ function util.round(value, decimals)
 	return floor(value * mult + 0.5) / mult
 end
 
----Returns the keys of a table in rising order (or the order the comparison gives).
+---In rising order, or the order of `cmp`.
 ---@generic K
 ---@param t table<K, any>
 ---@param cmp? fun(a: K, b: K): boolean
@@ -68,7 +67,7 @@ function util.weightedMedian(weights)
 	end
 end
 
----Seconds as minutes, seconds and tenths of a second.
+---As `m:ss.s`.
 ---@param seconds number
 ---@return string
 function util.clock(seconds)
@@ -83,7 +82,7 @@ function util.signed(seconds)
 	return string.format("%+.1f", seconds)
 end
 
----The middle of the values (the lower one of the two in the middle if there is an even number of them), sorting them.
+---The lower of the two middle values for an even count. Sorts `values`.
 ---@param values number[]
 ---@return number
 function util.median(values)
@@ -91,7 +90,7 @@ function util.median(values)
 	return values[floor((#values + 1) / 2)]
 end
 
----Checks if the single bit `flag` is set in `flags`.
+---`flag` is a single bit.
 ---@param flags number
 ---@param flag number
 ---@return boolean

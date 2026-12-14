@@ -1,28 +1,26 @@
--- Looks at the suggestions that are written as one change: together they are not to leave the paths of a flight further off than they are now.
--- A flight is judged by its paths, as the time of the whole flight hides a path that is too long behind one that is too short (the whole flight is what is gone by where no path of it was seen).
--- A change can show what another one made up for (a path that was flown slower than the simulation has it, on a flight whose corners the simulation flies too long), so the flight is worse with it until the other is in too.
--- A suggestion that is too little on its own is written with the others when a flight needs it for that, and a change no other one makes good is left out and says which flight it is.
+-- Settles the written suggestions as one change: together they may not leave the paths of a flight further off.
+-- A change can expose what another made up for: one too small alone is then added, one nothing fixes is left out.
 
-local WORSE_SECONDS = 1 -- seconds the paths of a flight can get further off in all, or the flight as a whole, the same as `--check` allows
-local HELPS_SECONDS = 0.5 -- seconds the flights that got worse must get closer, in all, for a change to be what they need (less will do where one of them is not worse any more)
-local LEG_SECONDS = 1 -- seconds a path of a flight is off by for it to be what the flight is further off for
-local MAX_ROUNDS = 5 -- times the changes are looked at again, as leaving one out can make another flight worse
+local WORSE_SECONDS = 1 -- seconds the paths or the whole of a flight may get further off, as `--check` allows
+local HELPS_SECONDS = 0.5 -- seconds the worse flights must get closer in all for a change to be what they need (less if one stops being worse)
+local LEG_SECONDS = 1 -- seconds off for a path to be what the flight is further off for
+local MAX_ROUNDS = 5 -- rounds, as leaving a change out can make another flight worse
 
--- the tables of the sim file with a table in a table for each taxi node
+-- the sim tables nested per taxi node
 local NESTED = { NODE_JOINS = true, NODE_STOPS = true, NODE_STOP_OFFSETS = true }
 
----What a flight is off by, in seconds.
+---Seconds a flight is off by.
 ---@class SettledError
 ---@field paths number Its paths, in all.
 ---@field whole number The flight as a whole.
 
 ---A suggestion as a change to the tables of the simulation.
 ---@class SettledChange
----@field index? number Where its line is in the suggestions, nothing for one that is only shown when it is written.
+---@field index? number Its line in the suggestions, nil if only shown when written.
 ---@field text string
----@field written boolean If it is one that is written.
----@field small boolean If it only waits as it is too little on its own.
----@field set fun(): fun() Makes the change, and returns what puts it back.
+---@field written boolean
+---@field small boolean Waits only for being too little on its own.
+---@field set fun(): fun() Makes the change and returns the undo.
 
 ---@param ctx AnalysisContext
 ---@param common table
@@ -49,7 +47,7 @@ return function(ctx, common)
 		return out
 	end
 
-	-- what makes the change a suggestion says, nothing if the line is not one that sets or removes an entry
+	-- returns what makes the change of a line, nil if the line sets or removes no entry
 	---@param sim TaxiTimerLib-1.0_Sim
 	---@param text string
 	---@return (fun(): fun())?
@@ -82,7 +80,7 @@ return function(ctx, common)
 		return function()
 			local value = values[key]
 			if NESTED[name] then
-				-- the entry is for one way of flying past the taxi node, the others it has stay
+				-- only this way of flying past the taxi node, its other entries stay
 				local merged = copy(sim[name][key]) or {}
 				for from, toNodes in pairs(value) do
 					if type(toNodes) == "table" then
@@ -110,7 +108,7 @@ return function(ctx, common)
 		for i, line in ipairs(lines) do
 			local set = reader(lib.Sim, line)
 			if set then
-				-- the line after it can say it waits, unless that is a suggestion of its own
+				-- the next line can say it waits, unless it is a suggestion itself
 				local after = lines[i + 1] or ""
 				if reader(lib.Sim, after) then
 					after = ""
@@ -127,7 +125,7 @@ return function(ctx, common)
 		return changes
 	end
 
-	-- what each of the flights is off by with the tables the simulation has now
+	-- what each flight is off by now
 	---@param lib TaxiTimerLib-1.0
 	---@param flights FlightAnalysis[]
 	---@return SettledError[]
@@ -165,7 +163,7 @@ return function(ctx, common)
 		return errors
 	end
 
-	-- the changes that are written and that the seconds of a flight depend on
+	-- the written changes the seconds of a flight depend on
 	---@param lib TaxiTimerLib-1.0
 	---@param flight FlightAnalysis
 	---@param changes SettledChange[]
@@ -186,7 +184,7 @@ return function(ctx, common)
 		return group
 	end
 
-	-- the flights that are further off than they were, the seconds they are that in all, and the one that is the most
+	-- the flights further off than before, by how much in all, and the worst
 	---@param flights FlightAnalysis[]
 	---@param before SettledError[]
 	---@param now SettledError[]
@@ -194,7 +192,7 @@ return function(ctx, common)
 	---@return SettledError[] was What each of them was off by.
 	---@return number seconds
 	---@return FlightAnalysis? worst
-	---@return number count How many flights are worse.
+	---@return number count
 	local function worseThan(flights, before, now)
 		local worse, was, seconds = {}, {}, 0 ---@type FlightAnalysis[], SettledError[], number
 		local worst, by = nil, 0 ---@type FlightAnalysis?, number
@@ -211,8 +209,8 @@ return function(ctx, common)
 		return worse, was, seconds, worst, #worse
 	end
 
-	-- Where the time of the flight a change is left out for goes: what each path of it is off by without the change and with it.
-	-- A change that brings its own path closer is right about that path, and the flight is further off for another path that the change made up for.
+	-- Per path of the flight a change is left out for: seconds off without and with it.
+	-- A change that brings its own path closer is right: the flight is worse for another path it made up for.
 	---@param flight FlightAnalysis
 	---@param changes SettledChange[]
 	---@param made table<SettledChange, boolean>
@@ -259,11 +257,11 @@ return function(ctx, common)
 		return other and format(held.OTHER, other) or nil
 	end
 
-	-- Settles the suggestions: the lines of the ones that are written with the others or left out say so.
+	-- The lines of the suggestions written with the others or left out say so.
 	---@param lib TaxiTimerLib-1.0
 	---@param analyses FlightAnalysis[]
-	---@param lines string[] The suggestions as they were shown, changed where one is settled another way.
-	---@param candidates string[] What flights flew that is too little to suggest on its own, added to the suggestions where a flight needs it.
+	---@param lines string[] Changed where one is settled another way.
+	---@param candidates string[] Too little on their own, added where a flight needs it.
 	return function(lib, analyses, lines, candidates)
 		local changes = readChanges(lib, lines)
 		for _, change in ipairs(readChanges(lib, candidates)) do
@@ -288,7 +286,7 @@ return function(ctx, common)
 		local before = errorsOf(lib, flights)
 		local added, left = {}, {} ---@type table<SettledChange, FlightAnalysis>, table<SettledChange, string>
 		local leftFor = {} ---@type table<SettledChange, FlightAnalysis> The flight each change is left out for.
-		local tried = {} ---@type table<SettledChange, boolean> The ones that were written with the others and taken out again, as another flight was further off with them.
+		local tried = {} ---@type table<SettledChange, boolean> Added and taken out again: another flight was worse with them.
 
 		for _ = 1, MAX_ROUNDS do
 			local worse, was, seconds, worst, count = worseThan(flights, before, errorsWith(lib, flights, changes, made))
@@ -296,8 +294,8 @@ return function(ctx, common)
 				break
 			end
 			local errors = errorsWith(lib, worse, changes, made)
-			-- if the flights that got worse are closer with the changes that are made now, which is then what they are compared to
-			---@return FlightAnalysis? helped The flight that is the most closer, nothing if they are not.
+			-- if the worse flights are closer with the changes made now, which they are then compared to
+			---@return FlightAnalysis? helped The flight most closer, nil if none.
 			local function closer()
 				local now = errorsWith(lib, worse, changes, made)
 				local _, _, remain, _, still = worseThan(worse, was, now)
@@ -314,7 +312,7 @@ return function(ctx, common)
 				seconds, count, errors = remain, still, now
 				return helped
 			end
-			-- what is too little on its own and is what they need is written with the others
+			-- what is too little on its own but needed is written with the others
 			for _, change in ipairs(changes) do
 				if seconds > 0 and change.small and not made[change] and not tried[change] then
 					made[change] = true
@@ -355,7 +353,7 @@ return function(ctx, common)
 				end
 			end
 		end
-		-- the speeds of a path and its speeds of taking off and landing are one change in two lines: neither is written without the other
+		-- the speeds and ramp of a path are one change in two lines: neither is written without the other
 		local ofPath = {} ---@type table<string, SettledChange[]>
 		for _, change in ipairs(changes) do
 			local path = change.text:match("PATH_SPEEDS:%s+%[(%d+)%]") or change.text:match("PATH_RAMPS:%s+%[(%d+)%]")
@@ -373,7 +371,7 @@ return function(ctx, common)
 				end
 			end
 		end
-		-- what was written for a change that is left out after all is not needed
+		-- nor is what was added for a change that is left out after all
 		for change in pairs(added) do
 			made[change] = false
 			local _, _, seconds = worseThan(flights, before, errorsWith(lib, flights, changes, made))
@@ -384,7 +382,7 @@ return function(ctx, common)
 			end
 		end
 
-		-- the entries of a network do nothing without its speed, so they are left out with it
+		-- the entries of a network do nothing without its speed
 		local noSpeed = {} ---@type table<string, boolean> By the network.
 		for _, change in ipairs(changes) do
 			local network = change.text:match("add to NETWORK_SPEEDS:%s+%[(%d+)%]")

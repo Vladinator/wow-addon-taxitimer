@@ -1,4 +1,4 @@
--- Runs the code that writes the changes the analysis suggests into a sim file, on a copy of a small sim file, to see what is written and that the sim file still loads.
+-- Applies suggested changes to a copy of a small sim file, which must still load.
 local ROOT = (TAXITIMER_ROOT or ".") .. "/"
 
 local failures = 0
@@ -37,7 +37,7 @@ do
   check(sim.NODE_STOPS[2084] and sim.NODE_STOPS[2084][2060] and sim.NODE_STOPS[2084][2060][2102] == 10, "it is for the way it was suggested for")
 end
 
--- a stop for every taxi node it goes on to, which keeps the ones that were there for other taxi nodes
+-- a stop for every taxi node it goes on to keeps the stops of other taxi nodes
 do
   write(path, "\t[2084] = { [5] = { [6] = 3 } },\n")
   local current = { [2084] = { [5] = { [6] = 3 } } }
@@ -56,7 +56,7 @@ do
   check(before == after, "writing the same stop again leaves the file as it was")
 end
 
--- two writes to the same table without the game being loaded again in between both stay: what is there is read from the file
+-- two writes to one table without reloading both stay: what is there is read from the file
 do
   write(path)
   local same = data()

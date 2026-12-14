@@ -1,13 +1,10 @@
--- Checks that the simulation still estimates the recorded flights as well as it did.
--- The error of the simulation for every recorded flight is kept in `data/baseline.lua`, and a change to the simulation or the library that makes a flight worse than that is flagged.
--- A flight is judged by what its paths are off by in all, as the time of the whole flight hides a path that is too long behind one that is too short. The whole flight is what is gone by where no path of it was seen.
--- The baseline is what was accepted as good, so a flight that is further off than it used to be is something to look into before it is accepted, and `--update-baseline` makes what there is now the baseline.
--- It also keeps where each flight was at the taxi nodes it passed without landing against when the simulation says it reaches them (what the bar of the addon shows), as the time of the whole flight can be right while the taxi nodes along the way are not.
+-- Checks that the simulation estimates the recorded flights as well as the baseline (`data/baseline.lua`).
+-- Judged by paths: the whole flight hides a long path behind a short one.
 
-local NEW_SECONDS = 5 -- seconds a flight that is not in the baseline can be off by before it is pointed out
-local MAX_LISTED = 15 -- how many of the flights that got worse are listed
-local STOP_TOLERANCE_SECONDS = 1 -- seconds before the notch that a stop that was not taken is not held against it (the samples of a flight are a second apart)
-local CHECKPOINT_SECONDS = 2 -- seconds a taxi node along the way can get further from when the flight was there before it is pointed out (the samples of a flight are a second apart)
+local NEW_SECONDS = 5 -- seconds a flight not in the baseline can be off by before it is pointed out
+local MAX_LISTED = 15
+local STOP_TOLERANCE_SECONDS = 1 -- seconds before the notch an untaken stop is not held against it (samples are 1 sec apart)
+local CHECKPOINT_SECONDS = 2 -- seconds a taxi node along the way can get further off (samples are 1 sec apart)
 
 ---@param ctx AnalysisContext
 ---@return fun(analyses: FlightAnalysis[], opts: AnalysisOptions): boolean, CheckedFlight[]
@@ -24,10 +21,9 @@ return function(ctx)
 	---@field key string
 	---@field analysis FlightAnalysis
 	---@field error number
-	---@field paths? number The seconds its paths are off by in all, nothing where none of them was seen.
-	---@field checkpoints number[] For each taxi node passed without landing, the seconds the flight was there after the simulation gives and how many yards it was from the point of the simulation, one after the other.
+	---@field paths? number Seconds its paths are off by in all, nil where none was seen.
+	---@field checkpoints number[] Per taxi node passed: seconds after the simulation, then yards from its point.
 
-	-- the flights that can be checked, with the seconds the simulation is off by for each
 	---@param analyses FlightAnalysis[]
 	---@return CheckedFlight[] flights
 	local function currentErrors(analyses)
@@ -51,7 +47,7 @@ return function(ctx)
 	---@param path string
 	---@return table<string, number>? errors
 	---@return table<string, number[]>? checkpoints `nil` if the baseline was made before they were kept.
-	---@return table<string, number>? paths What the paths of each flight were off by in all, empty if the baseline was made before that was kept.
+	---@return table<string, number>? paths Empty if the baseline was made before they were kept.
 	local function read(path)
 		if not shim.readfile(path) then
 			return nil
@@ -120,7 +116,7 @@ return function(ctx)
 		local flights = currentErrors(analyses)
 		if opts.updateBaseline then
 			if opts.only then
-				-- the flights of the other games were not looked at, so what the baseline has for them stays
+				-- the other games were not looked at, so their baseline stays
 				local errors, checkpoints, paths = read(opts.baselinePath)
 				local now = {} ---@type table<string, boolean>
 				for _, flight in ipairs(flights) do
@@ -218,9 +214,9 @@ return function(ctx)
 					local closer = flight.paths ~= nil and (changes[flight.key] or 0) < -0.05
 					for i = 1, #was, 2 do
 						nodesCompared = nodesCompared + 1
-						-- the flight was near the point of the simulation and is not now, or it was and is further from when the simulation says
+						-- was near the point of the simulation and is not now
 						local lost = was[i + 1] <= near and now[i + 1] > near
-						-- the time to a taxi node is all of the paths before it, so where the paths are closer it is later for what one of them made up for
+						-- the time to a taxi node is all paths before it: with closer paths, later is what one made up for
 						local later = not closer and was[i + 1] <= near and now[i + 1] <= near and abs(now[i]) - abs(was[i]) > CHECKPOINT_SECONDS
 						if lost or later then
 							worseNodes[#worseNodes + 1] = format("flight %d, %s, taxi node %d of the route: %s", flight.analysis.index, flight.analysis:routeName(), (i + 1) / 2 + 1, lost and format("%.0f yd from where the simulation puts it now, was %.0f", now[i + 1], was[i + 1]) or format("%+.1f sec from it now, was %+.1f", now[i], was[i]))
@@ -241,7 +237,8 @@ return function(ctx)
 			print("the baseline has no taxi nodes along the way yet, --update-baseline keeps them")
 		end
 
-		-- the stops that were asked for: the bar must not offer one at a time the game did not take it, as that is a notch that is too late (a stop that is asked for after the notch is not offered, so that one is not looked at)
+		-- the bar must not offer a stop the game did not take: its notch is too late
+-- (a stop asked after the notch is not offered, so it is not looked at)
 		local _, _, presses = dofile(ctx.dir .. "/src/analysis/diverge.lua")(analyses)
 		local tooLate = {} ---@type string[]
 		for _, press in ipairs(presses) do

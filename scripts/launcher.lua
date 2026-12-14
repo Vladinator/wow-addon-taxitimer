@@ -1,27 +1,12 @@
---[[
-
-Generates the db file of each game from the csv files in the `data/csv_<game>` folders, and svg files of each of its maps for visualization.
-
-	lua scripts/launcher.lua [options] [game ...]
-
-The games are the ones the library names (`FLAVOR` in `TaxiTimerLib.lua`: mainline, forever, classic and vanilla), and are all of them if none are given.
-
-Options:
-
-	--no-svg        only generate the db files
-	--out=FOLDER    write the files in this folder instead of the library folder (the db files) and the data folder (the svg folders)
-
-Runs in Lua 5.1 and later.
-
---]]
+-- Generates the db file of each game from `data/csv_<game>`, and an svg file per map; see `scripts/README.md`.
 
 local scriptPath = arg and arg[0] or "scripts/launcher.lua"
 local scriptDir = scriptPath:match("^(.*)[/\\][^/\\]*$") or "."
 local addonDir = scriptDir:match("^(.*)[/\\][^/\\]*$") or (scriptDir == "." and ".." or ".")
-local libDir = addonDir .. "/libs/TaxiTimerLib" -- the library has the db files
-local dataDir = scriptDir .. "/data" -- the csv files are read from here, and the svg files written
+local libDir = addonDir .. "/libs/TaxiTimerLib"
+local dataDir = scriptDir .. "/data" -- csv files in, svg files out
 
--- the version of the library the db files are for, so they are only used with it
+-- the db files are only used with this version of the library
 local libMinor ---@type number?
 do
 	local file = io.open(libDir .. "/TaxiTimerLib.lua", "rb")
@@ -37,7 +22,7 @@ end
 
 local taxiparser = dofile(scriptDir .. "/src/taxiparser.lua") ---@type TaxiParserModule
 
-local clients = {} ---@type string[] The games to generate the files for.
+local clients = {} ---@type string[]
 local svg = true
 local outDir ---@type string?
 for _, option in ipairs(arg or {}) do
@@ -62,7 +47,7 @@ if #clients == 0 then
 	clients = flavors
 end
 
----Makes sure a folder exists, lua can't make one so the system is asked.
+---lua can't make a folder, so the system is asked.
 ---@param path string
 local function ensureDir(path)
 	local probe = path .. "/.probe"
@@ -84,7 +69,6 @@ for _, client in ipairs(clients) do
 	local svgPath = (outDir or dataDir) .. "/svg_" .. client
 	local dbPath = (outDir or libDir) .. "/db_" .. client .. ".lua"
 
-	-- skip if the csv files of the game don't exist
 	if taxiparser.exists(csvPath) then
 		if outDir then
 			ensureDir(outDir)

@@ -1,4 +1,4 @@
--- Checks the isolated networks of the db files (taxi nodes no path leads from to the rest of their continent) and that the library flies them by their own entries.
+-- The isolated networks of the db files, and that the library flies them by their own entries.
 local ROOT = (TAXITIMER_ROOT or ".") .. "/"
 
 local failures = 0
@@ -23,7 +23,7 @@ local function closed(lib)
 end
 
 local lib = assert(shim.library(ROOT, "mainline"))
-local eagles = 1838 -- the Great Eagles of the hunters, called by the lowest of their taxi nodes
+local eagles = 1838 -- the hunters' Great Eagles; a network is called by its lowest taxi node
 do
   for _, node in ipairs({ 1838, 1839, 1840, 1841, 1845, 1846, 1847, 1848, 1850 }) do
     check(lib.GetIsolatedNetwork(node) == eagles, "taxi node " .. node .. " is of the network of the Great Eagles")
@@ -34,7 +34,7 @@ do
   check(closed(lib), "no path leads out of a network")
 end
 
--- the flights of a network go by its own entries once the sim file has them, and by the taxi map until then
+-- a network flies by its own entries once the sim file has them, by the taxi map until then
 do
   local sim = lib.Sim
   local function seconds()
@@ -53,14 +53,14 @@ do
   sim.NETWORK_SPEEDS[eagles], sim.NETWORK_RAMPS[eagles], sim.PATH_RAMPS = keepSpeed, keepRamps, keepPaths
 end
 
--- the taxi nodes of one faction are not a network beside those of the other
+-- one faction's taxi nodes are not a network beside the other's
 for _, game in ipairs({ "forever", "vanilla" }) do
   local old = assert(shim.library(ROOT, game))
   check(old.GetIsolatedNetwork(23) == nil and old.GetIsolatedNetwork(2) == nil and old.GetIsolatedNetwork(10) == nil, "the taxi nodes of a faction are no network in " .. game)
   check(closed(old), "no path leads out of a network in " .. game)
 end
 
--- what the sim files have for a network is for one the db file has: a network is called by its lowest taxi node, which another build of the game can change
+-- sim entries for a network must match the db: a build can change its lowest taxi node
 for _, game in ipairs({ "mainline", "classic", "forever", "vanilla" }) do
   local of = assert(shim.library(ROOT, game))
   for _, name in ipairs({ "NETWORK_SPEEDS", "NETWORK_RAMPS", "NETWORK_SPACING" }) do

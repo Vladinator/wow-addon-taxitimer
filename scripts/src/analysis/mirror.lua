@@ -1,7 +1,5 @@
--- Writes the joins, the stops and where the bar shows the stops that were written to the sim file of one game into the sim files of the other games that have the same paths.
--- The games fly the same paths where the taxi data says so (what `vanilla` has is mostly what `forever` has, as `forever` is that and more), so how a corner is cut at a taxi node there is how it is cut in the other. That is only taken for granted where the points of the paths are the same in both, a path with other points would have other points for the numbers of a join to mean.
--- A corner that flights of the game flew is left to them: they say how it is flown there, which is more accurate than what another game does. What the game has for one that no flight of it flew is made the same, so a change is carried on to it.
--- The speeds are not written: they are mostly one speed for all of a game, and the flights of the game say.
+-- Writes joins, stops and stop offsets written to one game's sim file into the sim files of games with the same path points.
+-- A corner the other game's flights flew is left to them; speeds are not written, the flights of each game say.
 
 local GAMES = { "mainline", "forever", "classic", "vanilla" }
 
@@ -36,7 +34,6 @@ return function(ctx, loadData, applyChanges)
 		return true
 	end
 
-	-- if the path from one taxi node to another is the same in both games
 	---@param a TaxiData
 	---@param b TaxiData
 	---@param from number
@@ -48,7 +45,7 @@ return function(ctx, loadData, applyChanges)
 		return pathA ~= nil and pathB ~= nil and samePath(a, pathA, b, pathB)
 	end
 
-	-- the taxi node the entry is for, and the taxi nodes it comes from and goes on to (`to` is `nil` for a stop for all of them)
+	-- the taxi node the entry is for, where it comes from and goes on to (`to` is `nil` for any)
 	---@param text string
 	---@return string? name
 	---@return number? node
@@ -67,7 +64,7 @@ return function(ctx, loadData, applyChanges)
 		return name, tonumber(node), tonumber(from), tonumber(to), action == "remove"
 	end
 
-	-- what a suggestion sets, to compare it with what the sim file of a game has
+	-- what a suggestion sets, in a form to compare
 	---@param text string
 	---@return string?
 	local function valueOf(text)
@@ -79,7 +76,7 @@ return function(ctx, loadData, applyChanges)
 		return seconds and format("%.1f", tonumber(seconds) or 0) or nil
 	end
 
-	-- what the sim file of the game has for the same, in the same form as `valueOf`
+	-- what the sim file has for the same, in the form of `valueOf`
 	---@param data TaxiData
 	---@param name string
 	---@param node number
@@ -96,7 +93,7 @@ return function(ctx, loadData, applyChanges)
 		return value and format("%.1f", value) or nil
 	end
 
-	-- if flights of a game flew past a taxi node coming from another, and on to a third if there is one
+	-- if flights of a game flew past a taxi node from another, and on to `to` if given
 	---@param analyses FlightAnalysis[]
 	---@param game TaxiTimerLib-1.0_GameFlavor
 	---@param node number
@@ -115,7 +112,6 @@ return function(ctx, loadData, applyChanges)
 		return false
 	end
 
-	-- Writes what was written to the sim file of `client` into the sim files of the games that fly the same paths.
 	---@param client TaxiTimerLib-1.0_GameFlavor
 	---@param simFile string The sim file that was written.
 	---@param written string[] The suggestions that were written to it.
@@ -206,7 +202,7 @@ return function(ctx, loadData, applyChanges)
 		return lines
 	end
 
-	-- Writes everything the sim file of a game has into the sim files of the other games that fly the same paths, for what they do not have yet.
+	-- Mirrors all the sim file of a game has, where the others lack it.
 	---@param client TaxiTimerLib-1.0_GameFlavor
 	---@param simFile string
 	---@param analyses FlightAnalysis[]

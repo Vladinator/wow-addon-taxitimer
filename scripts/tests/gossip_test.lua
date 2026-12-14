@@ -24,7 +24,7 @@ do
   print(string.format("Nighthaven > Thunder Bluff: %.1f s, %.0f yd", info.duration, info.distance))
 end
 
--- every flight in the table of gossip options has a path in the db of the game it is for
+-- every gossip flight has a path in the db of its game
 do
   local shim = dofile(ROOT .. "scripts/src/shared/shim.lua")
   local lib = assert(shim.library(ROOT, "mainline"))
@@ -44,7 +44,7 @@ do
   check(count >= 1, "there are gossip flights to check")
 end
 
--- the names come from the taxi map of the game, which can be listed without being at it
+-- the names come from the taxi map, which can be listed from anywhere
 do
   local text = read(ROOT .. "libs/TaxiTimerLib/TaxiTimerLib-GameAPI.lua")
   local from = text:find("function api.GetTaxiMapNodeByID", 1, true)
@@ -199,7 +199,7 @@ do
   check(#w.discovered == 2 and w.discovered[1].option.gossipOptionID == 11111 and w.discovered[1].npc.id == 12345 and w.discovered[1].npc.type == "creature" and #w.discovered[1].options == 2, "but they are handed to the GPS to see if they put the player on a flight, with who it was and the options of the window")
   check(w.discovered[1].npc.name == "Keeper", "and the name of who it was")
 
-  -- the options of a window that closed are still known, for a confirmation that comes after
+  -- the options of a closed window are still known, for a late confirmation
   w.gossip.options = nil
   before = #w.calls
   w.hooks.SelectOption(33160, "", true)
@@ -212,7 +212,7 @@ do
   check(#w.calls == 0, "nothing happens before a window was shown")
 end
 
--- the gossip frame: hovering an option that is a flight adds its time to the tooltip, and nothing is written to the buttons
+-- the gossip frame: hovering a flight option adds its time to the tooltip; the buttons are not written to
 do
   local w = world()
   local enter = w.env.GossipTitleButtonMixin.OnEnter
@@ -269,7 +269,7 @@ do
   w.env.GossipTitleButtonMixin.OnLeave(left)
   check(tip.shown and tip.owner == other, "but not the tooltip of something else")
 
-  -- an option that is a spell has a tooltip of the game already, the time is added to it
+  -- a spell option already has a game tooltip: the time is added to it
   reset()
   local spell = button(option(33160))
   tip.owner, tip.shown, tip.lines = spell, true, { "spell" }
@@ -298,7 +298,7 @@ do
   w.hooks.SelectOptionByIndex(1)
   check(#w.calls == 2 and w.calls[2][1] == "request", "and the next one is not")
 
-  -- the npc is only known if it is not secret, the flight does not need it
+  -- a secret npc is left out, the flight does not need it
   local g = world({ secretGUID = true })
   g.gossip.options = { { gossipOptionID = 33160, orderIndex = 0 } }
   g.handlers.OnEvent(g.env.AddOn, "GOSSIP_SHOW")
@@ -348,7 +348,7 @@ do
   check(#w.calls == 0, "and not started")
 end
 
--- discovery: the GPS follows a flight that an option we know nothing of started, like the ones we know
+-- discovery: the GPS follows a flight an unknown option started
 local function gps()
   local r = { now = 1000, onTaxi = false, tickers = {}, entries = {}, log = {}, record = true, debug = false, pos = { 1, 2, 3, 4 } }
   local env = {
@@ -391,7 +391,7 @@ local function gps()
   local to = text:find("---@class State", from, true)
   local chunk = assert(load(text:sub(from, to - 1) .. "\nreturn GPS", "gps", "t", env))
   r.GPS = chunk()
-  -- the clock goes on in steps of half a second, and the tickers that are alive run
+  -- the clock advances in half seconds, running the live tickers
   function r.advance(seconds)
     for _ = 1, seconds * 2 do
       r.now = r.now + 0.5
@@ -478,7 +478,7 @@ do
 end
 
 do
-  -- the flights of the GPS are decided the same way for the ones we know and the ones we do not
+  -- known and unknown flights are decided the same way
   local r = gps()
   r.GPS:Request(1209, FLIGHT)
   r.GPS:Discover(OPTION_A, NPC, WINDOW)

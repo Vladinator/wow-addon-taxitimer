@@ -1,16 +1,15 @@
--- Compares what was flown to what the sim file of a game has, and says what to change in it.
--- The estimates are made by the simulation of the addon itself, with the tables of the sim file changed for a moment to see what they would be with other speeds.
--- The parts of the suggestions are in the `suggest` folder: what a taxi map or a network is flown at is here, and its ramps, the speeds by how close the points are, the speeds of the taxi nodes and of the paths, what a path leaves the rest of a flight at, the way taxi nodes are flown past, what is written together or left out (`settle.lua`) and the entries the flights do not need (`prune.lua`) are there.
+-- Compares what was flown to the sim file of a game and says what to change, trying other values in the simulation itself.
+-- The speed of a taxi map or network is here, the other parts are in the `suggest` folder.
 
 ---What was suggested for the sim file of a game.
 ---@class SuggestedChanges
 ---@field simFile string
 ---@field data TaxiData
----@field lines string[] The lines that say what to add, change or remove, as they were shown.
+---@field lines string[] What to add, change or remove, as shown.
 ---@field notes string[] What was said about the paths that are not suggested.
 
 local DISTANCE_SCALE_MIN_FLIGHTS = 3 -- flights on a taxi map without positions (an instance) before its distance is scaled
-local DISTANCE_SCALE_MIN_SHARE = 0.02 -- how much longer or shorter than the simulation the flights take, as a share, before it is scaled
+local DISTANCE_SCALE_MIN_SHARE = 0.02 -- share the flights are longer or shorter than the simulation by before it is scaled
 
 ---@param ctx AnalysisContext
 ---@return fun(analyses: FlightAnalysis[], simFile?: string, listJoins?: boolean, prunePaths?: boolean, pruneMap?: number): SuggestedChanges[]
@@ -33,17 +32,17 @@ return function(ctx)
 	local findTransit = dofile(ctx.dir .. "/src/analysis/transit.lua")
 	local override = common.override
 
-	local NETWORK_MIN_SECONDS = 1 -- seconds the flights of a network are to be closer on average with entries of its own than with those of its taxi map
-	local NETWORK_MIN_ROUTES = 2 -- routes of a network that have to be recorded for what they show to be what the rest of the network is flown by
+	local NETWORK_MIN_SECONDS = 1 -- seconds its flights must be closer on average for a network to get entries of its own
+	local NETWORK_MIN_ROUTES = 2 -- recorded routes a network needs for what they show to stand for the rest of it
 
 	---@class SuggestGroup
-	---@field map number The taxi map.
-	---@field network? number The network, where the flights are looked at as those of a network and not of the taxi map.
+	---@field map number
+	---@field network? number Set where the flights are looked at as those of a network, not of the taxi map.
 	---@field flights FlightAnalysis[]
 	---@field time table<number, number> The seconds flown at each speed.
 
-	-- The flights by taxi map, and what speeds they were flown at. The flights of a network are apart from those of its taxi map once enough of its routes
-	-- are recorded: it is flown by its own rules, so they tell how the routes of it that are not recorded are flown where the taxi map does not.
+	-- The flights by taxi map, with the speeds flown. A network is apart once enough of its routes are recorded:
+-- it is flown by its own rules, so they tell how its other routes are flown.
 	---@param analyses FlightAnalysis[]
 	---@return SuggestGroup[] groups The taxi maps, then the networks.
 	local function groupByMap(analyses)
@@ -65,7 +64,7 @@ return function(ctx)
 		local byKey, groups = {}, {} ---@type table<string, SuggestGroup>, SuggestGroup[]
 		for _, flight in ipairs(usable) do
 			local a = flight.a
-			-- a network that has a speed is flown by its own entries whatever is recorded of it, so its flights are never those of the taxi map
+			-- a network with a speed is flown by its own entries, so its flights are never those of the taxi map
 			local network = flight.network and (count[flight.network] >= NETWORK_MIN_ROUTES or lib.Sim.NETWORK_SPEEDS[flight.network]) and flight.network or nil
 			local key = network and ("network " .. network) or tostring(a.record.area)
 			local info = byKey[key]
@@ -106,7 +105,6 @@ return function(ctx)
 		return cruise
 	end
 
-	-- what is looked at for the flights of a taxi map or a network
 	---@param lib TaxiTimerLib-1.0
 	---@param group SuggestGroup
 	---@param transit table<number, number>
@@ -126,13 +124,12 @@ return function(ctx)
 		}
 	end
 
-	-- if the speed of the taxi map is what the flights were flown at
 	---@param m SuggestMap
 	---@param default number The speed of a taxi map that has no entry.
 	local function suggestSpeed(m, default)
 		local lib, map, out = m.lib, m.key, m.out
 		local name = m.sim.names.speeds
-		-- a network goes by the speed of its taxi map until it has one, which it always gets: that is what makes the library fly it by its own entries
+		-- a network always gets a speed: that is what makes the library fly it by its own entries
 		local now = m.sim.speeds[map] or m.network and (lib.Sim.AREA_SPEEDS[m.map] or default) or default
 		if m.cruise == now and (m.sim.speeds[map] or not m.network) then
 			return
@@ -147,7 +144,7 @@ return function(ctx)
 		end
 	end
 
-	-- an instance gives no positions to tell how far its flights are, so all there is is how long they took: its distance is scaled for the simulation to take as long
+	-- an instance gives no positions, only times: its distance is scaled for the simulation to take as long
 	---@param m SuggestMap
 	local function suggestDistanceScale(m)
 		local lib, map, out = m.lib, m.map, m.out
@@ -176,7 +173,8 @@ return function(ctx)
 		end
 	end
 
-	-- what to change for one taxi map. The changes stay in the tables of the simulation while the next ones are looked at, as one can make room for another, until `m.restores` puts them back.
+	-- The changes stay in the simulation while the next are looked at (one can make room for another),
+-- until `m.restores` puts them back.
 	---@param m SuggestMap
 	---@param default number
 	---@param pathState SuggestPaths
@@ -190,7 +188,7 @@ return function(ctx)
 		ramps.suggest(m, takeoffs, landings)
 		spacing.suggest(m)
 		if new then
-			-- a network only gets entries of its own if its flights are closer with them than with those of its taxi map, which it is flown by without a speed
+			-- a network only gets entries of its own if its flights are closer with them than with those of its taxi map
 			local own = common.modelError(m.lib, m.map, tried)
 			local restore = override(m.lib.Sim, name, key, nil)
 			local ofMap = common.modelError(m.lib, m.map, tried)
@@ -213,7 +211,7 @@ return function(ctx)
 	-- the entries for single paths that the flights do not need, in place of the other suggestions
 	---@param analyses FlightAnalysis[]
 	---@param simFile string
-	---@param pruneMap? number Only the flights of this taxi map are looked at, the entries of the other taxi maps are not.
+	---@param pruneMap? number Only the flights and entries of this taxi map are looked at.
 	---@return string[] suggestions
 	local function pruneClient(analyses, simFile, pruneMap)
 		local suggestions = {} ---@type string[]
@@ -232,7 +230,7 @@ return function(ctx)
 		end
 		local unsupported = prune.finish(state, lib)
 		if pruneMap then
-			unsupported = {} -- the flights of the other taxi maps were not looked at, so what they fly is not known
+			unsupported = {} -- the other taxi maps were not looked at, so what they fly is not known
 		end
 		if #state.health == 0 then
 			print("\n  no flights on that taxi map")
@@ -242,11 +240,10 @@ return function(ctx)
 		return suggestions
 	end
 
-	-- Prints what to change in the sim file for the flights of a game to be estimated better.
-	---@param analyses FlightAnalysis[] The analyses of the flights, in the order they were recorded.
+	---@param analyses FlightAnalysis[] In the order they were recorded.
 	---@param simFile string The sim file, for what to say.
-	---@param listJoins boolean If every taxi node that was flown past is listed with how it was flown.
-	---@return string[] suggestions The lines that say what to add, change or remove, as they were shown.
+	---@param listJoins boolean List every taxi node flown past with how it was flown.
+	---@return string[] suggestions What to add, change or remove, as shown.
 	---@return string[] notes What was said about the paths that are not suggested.
 	local function suggestClient(analyses, simFile, listJoins)
 		local suggestions = {} ---@type string[]
@@ -282,7 +279,8 @@ return function(ctx)
 			joins.printRetraceCandidates(lib, analyses)
 		end
 
-		-- where the flights went past a taxi node another way than the simulation flies it, with what is suggested for the taxi maps in place: a speed that is right shows the corners it made up for
+		-- joins are looked at with the suggestions for the taxi maps in place:
+-- a speed that is right shows the corners it made up for
 		local joinLines, candidates = joins.suggest(lib, analyses, listJoins)
 		for i = #tried, 1, -1 do
 			local m = tried[i]
@@ -323,11 +321,10 @@ return function(ctx)
 		return suggestions, notes
 	end
 
-	-- Prints the suggested changes for each of the games the flights are from.
 	---@param analyses FlightAnalysis[]
 	---@param simFile? string The sim file to compare to instead of the ones of the games.
-	---@param listJoins? boolean If every taxi node that was flown past is listed with how it was flown.
-	---@return SuggestedChanges[] suggested What was suggested for the sim file of each game.
+	---@param listJoins? boolean List every taxi node flown past with how it was flown.
+	---@return SuggestedChanges[] suggested Per game.
 	return function(analyses, simFile, listJoins, prunePaths, pruneMap)
 		local suggested = {} ---@type SuggestedChanges[]
 		local clients = {} ---@type table<string, FlightAnalysis[]>
