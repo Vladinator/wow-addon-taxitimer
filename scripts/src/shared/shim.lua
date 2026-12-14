@@ -1,5 +1,6 @@
 -- Loads the library of the addon (`libs/TaxiTimerLib`) outside of the game, in any Lua from 5.1 up.
 -- Each load gets its own `LibStub`: loading a game leaves what was loaded for another alone.
+-- The game-only files (`TaxiTimerLib-GameAPI.lua`, `core.lua`) are not loaded.
 
 ---@alias LuaChunk fun(...: any): any
 

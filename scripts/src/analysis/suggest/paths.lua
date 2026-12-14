@@ -278,7 +278,7 @@ return function(ctx, common)
 	---@field from number First point flown.
 	---@field first number First point after taking off.
 	---@field last number Last point before landing.
-	---@field set table<number, number> Speeds the path sets, by point; a takeoff counts as the speed it took off to.
+	---@field set table<number, number> Speeds the path sets, by point; a takeoff counts as the speed it took off to (a flight passing through flies that from the start).
 
 	-- the speed most points were flown at, the faster on a tie
 	---@param spread table<number, number>

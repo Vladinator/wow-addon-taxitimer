@@ -1,5 +1,6 @@
 -- Writes joins, stops and stop offsets written to one game's sim file into the sim files of games with the same path points.
--- A corner the other game's flights flew is left to them; speeds are not written, the flights of each game say.
+-- A corner the other game's flights flew is left to them; speeds are not written (mostly one per game, its own flights say).
+-- A corner no flight of the other game flew is made the same, so a change carries on to it.
 
 local GAMES = { "mainline", "forever", "classic", "vanilla" }
 

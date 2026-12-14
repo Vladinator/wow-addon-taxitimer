@@ -78,7 +78,7 @@ return function(ctx)
 	local MAX_STILL_SECONDS = 20 -- seconds still in one go before the game has lost the flight (stops are a few seconds)
 	local MAX_HANG_SECONDS = 4 -- seconds without a sample on one map before the time is not trusted (loading is between two maps)
 	local SPEED_STEP = 5 -- the speeds of the game are to the nearest 5
-	local FINE_STEP = 6.25 -- on some taxi maps a speed can also be a quarter more than one of those
+	local FINE_STEP = 6.25 -- on some taxi maps a speed can also be a quarter more than one of those (37.5 for 30)
 	local FINE_YARDS = 0.5 -- yards per second a flown speed can be from one of those to be one
 	local FINE_SHARE = 0.02 -- share of the time flown on a taxi map that is at such speeds for the map to have them
 	local JOIN_UNSEEN_POINTS = 2 -- points in a row a flight can go unseen at while loading another map and still be on the path

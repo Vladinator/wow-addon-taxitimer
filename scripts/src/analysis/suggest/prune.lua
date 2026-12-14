@@ -1,4 +1,6 @@
 -- Finds the single path entries (`PATH_SPEEDS`, `PATH_RAMPS`) the flights no longer need, by taking each out.
+-- Path entries are the simulation's last fallback: one made from a first flight can end up doing nothing as the taxi map is fitted better.
+-- One is removed at a time, as taking one out changes what another costs.
 -- Also says how each taxi map does without any: what an unflown path is estimated with.
 
 local PRUNE_MAX_SECONDS = 0.4 -- seconds the flights on a path may lose in all without its entry: below what an entry is suggested for

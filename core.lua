@@ -1728,7 +1728,7 @@ local Recorder do
 	---@field public landed? number First seen off the flight.
 	---@field public loading? number Seconds of loading screens, which the flight waits out.
 	---@field public early? number When we asked to land early; such a flight does not compare to the estimate.
-	---@field public samples number[][] `{ seconds since clicked, x, y, z, map, speed, stopwatch left, yards left, nearest index in points }`; x, y, z, map from `UnitPosition`.
+	---@field public samples number[][] `{ seconds since clicked, x, y, z, map, speed, stopwatch left, yards left, nearest index in points }`; x, y, z, map from `UnitPosition`, speed from `GetUnitSpeed`.
 
 	local RECORD_VERSION = 1
 	local RECORD_MAX_FLIGHTS = 200 -- the oldest are dropped beyond this
@@ -1909,6 +1909,7 @@ local Recorder do
 
 	-- Marks an early landing, unless on the last leg (it ends at the destination anyway).
 	-- The last leg begins at `landTime` of the node before it, later than its notch.
+	-- A stop asked between the two is the one that shows where it is too late.
 	function Recorder:RequestStop()
 		local flight = current
 		if not flight or not flight.record.firstTaxi or flight.record.early then
@@ -2113,7 +2114,7 @@ local GPS do
 
 	local TAXI_MAX_MAP_CHANGE = 30 -- seconds off the taxi a flight can be while the next map loads
 	local TAXI_MAX_MAP_CHANGE_DISTANCE = 100 -- yards from the destination beyond which leaving the taxi is a map change
-	local TAXI_WARMUP = 30 -- seconds to wait for the taxi; the game refuses silently (combat, range, lag)
+	local TAXI_WARMUP = 30 -- seconds to wait for the taxi; the game refuses silently (combat, range, already flying, lag)
 	local DISCOVERY_WARMUP = 10 -- the same for an unknown gossip option, most are not flights
 	local DISCOVERY_LANDING = 5 -- seconds off the taxi before an unknown flight is over (a map change can not be told)
 

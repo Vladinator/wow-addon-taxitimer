@@ -1,4 +1,5 @@
 -- The taxi nodes only ever passed through: between two taxi maps, not places to fly from or to.
+-- A path that starts or ends at one can not be flown on its own, so it is not suggested to be flown.
 -- To tell them from taxi nodes nobody started at yet, one needs a path to a same-named node on another taxi map.
 
 local MIN_PASSES = 2 -- flights that must have passed a taxi node, none starting or ending there, for it to count

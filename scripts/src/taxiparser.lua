@@ -110,7 +110,7 @@ end
 
 local NETWORK_MIN_NODES = 3 -- shown taxi nodes a network needs
 
--- Taxi nodes no path links to the larger rest of their continent are a network (`taxinetworks`) with its own speeds.
+-- Taxi nodes no path links to the larger rest of their continent are a network (`taxinetworks`) with its own speeds, like the Great Eagles or the Kul Tiras ferries.
 -- The two factions are not networks beside each other: the larger one must be for a faction of the network.
 ---@param nodes CsvTable
 ---@param paths CsvTable

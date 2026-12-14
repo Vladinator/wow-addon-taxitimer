@@ -300,6 +300,7 @@ function lib.CatmullDistance(path, ignoreHeight)
 end
 
 -- Returns the points of the curve through `path`, and where each point of the path is among them.
+-- A point at the position of the one before it shares its index.
 ---@param path TaxiTimerLib-1.0_Point[]
 ---@param ignoreHeight? boolean `true` to leave out the height of the points
 ---@return TaxiTimerLib-1.0_Point[] curve

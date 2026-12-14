@@ -1,4 +1,5 @@
 -- Checkpoints of every recorded route: no two taxi nodes of a route share a place on the bar.
+-- Short paths in a small place did that once: a taxi node without a notch, and no place for a stop asked there.
 local ROOT = (TAXITIMER_ROOT or ".") .. "/"
 
 local failures = 0
