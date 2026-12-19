@@ -6,7 +6,8 @@ Tools for building the taxi database and for keeping the flight simulation in li
 | --- | --- |
 | `analyze.lua` | Compares recorded flights to the simulation and updates the `libs/TaxiTimerLib/sim_<game>.lua` files. |
 | `launcher.lua` | Generates the `libs/TaxiTimerLib/db_<game>.lua` files (and svg maps) from the csv files. |
-| `src/` | What the two scripts are made of, nothing in it is run directly. |
+| `update_csv.lua` | Updates the csv files from the newest game build in the dbc archive. |
+| `src/` | What the scripts are made of, nothing in it is run directly. |
 | `tests/` | The tests, run with `tests/run.lua`. |
 | `data/csv_<game>/` | The taxi data of each game, as the game dumps it. |
 | `data/svg_<game>/` | The svg maps `launcher.lua` makes, not kept in git. |
@@ -89,6 +90,14 @@ What happens without an option for it:
 - **Other games.** Joins and stops written for one game are also written for the others where the paths have the same points, unless that game's own flights flew there. `vanilla` mostly shares its paths with `forever`, `classic` mostly does not.
 - **Early landings.** A flight that landed early at a taxi node of its route also counts as a flight of the route up to there.
 - **Gossip flights.** They are matched to the taxi nodes near where they started and ended. With `--apply` the clear ones are written to `GossipToFlightDB` in `core.lua`.
+
+## update_csv.lua
+
+```
+lua scripts/update_csv.lua [--apply] [game ...]
+```
+
+Compares the csv files with the newest of [wow-dbc-archive](https://github.com/Vladinator/wow-dbc-archive) (needs curl) and lists what is new, gone or changed. `--apply` writes them; then run `launcher.lua`. Rows that did not change keep their text. A game whose files differ by more than a fifth is left alone, as they are likely another game's.
 
 ## launcher.lua
 

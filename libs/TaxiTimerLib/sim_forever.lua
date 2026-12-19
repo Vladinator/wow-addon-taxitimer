@@ -35,46 +35,80 @@ sim.RETRACE_EXCEPTIONS = {
 -- `[node] = { [from] = { [to] = { last, first } } }`: the last point flown of the path arriving and the first of the path leaving.
 sim.NODE_JOINS = {
 	[2] = { -- Stormwind, Elwynn
-		[6] = { [4] = { 66, 6 } }, -- Ironforge, Dun Morogh > Sentinel Hill, Westfall
+		[6] = { [4] = { 66, 6 }, [19] = { 66, 6 } }, -- Ironforge, Dun Morogh > Sentinel Hill, Westfall; Booty Bay, Stranglethorn
 		[12] = { [6] = { 15, 6 } }, -- Darkshire, Duskwood > Ironforge, Dun Morogh
+		[19] = { [6] = { 50, 6 } }, -- Booty Bay, Stranglethorn > Ironforge, Dun Morogh
 	},
 	[5] = { -- Lakeshire, Redridge
 		[12] = { [71] = { 16, 1 }, [3276] = { 16, 2 } }, -- Darkshire, Duskwood > Morgan's Vigil, Burning Steppes; Farholde Keep, Riverglades
 	},
 	[6] = { -- Ironforge, Dun Morogh
-		[2] = { [7] = { 45, 17 }, [8] = { 46, 16 } }, -- Stormwind, Elwynn > Menethil Harbor, Wetlands; Thelsamar, Loch Modan
+		[2] = { [7] = { 45, 17 }, [8] = { 46, 16 }, [67] = { 46, 12 } }, -- Stormwind, Elwynn > Menethil Harbor, Wetlands; Thelsamar, Loch Modan; Light's Hope Chapel, Eastern Plaguelands
 		[7] = { [2] = { 19, 17 } }, -- Menethil Harbor, Wetlands > Stormwind, Elwynn
-		[74] = { [2] = { 13, 17 } }, -- Thorium Point, Searing Gorge > Stormwind, Elwynn
+		[74] = { [2] = { 13, 17 }, [67] = { 13, 12 } }, -- Thorium Point, Searing Gorge > Stormwind, Elwynn; Light's Hope Chapel, Eastern Plaguelands
 	},
 	[7] = { -- Menethil Harbor, Wetlands
 		[14] = { [6] = { 14, 5 } }, -- Southshore, Hillsbrad > Ironforge, Dun Morogh
 	},
 	[8] = { -- Thelsamar, Loch Modan
 		[6] = { [3276] = { 34, 2 } }, -- Ironforge, Dun Morogh > Farholde Keep, Riverglades
-		[3276] = { [6] = { 40, 1 }, [7] = { 39, 4 } }, -- Farholde Keep, Riverglades > Ironforge, Dun Morogh; Menethil Harbor, Wetlands
+		[3276] = { [6] = { 39, 3 }, [7] = { 39, 4 } }, -- Farholde Keep, Riverglades > Ironforge, Dun Morogh; Menethil Harbor, Wetlands
 	},
 	[12] = { -- Darkshire, Duskwood
 		[19] = { [45] = { 24, 7 } }, -- Booty Bay, Stranglethorn > Nethergarde Keep, Blasted Lands
+		[45] = { [19] = { 18, 5 } }, -- Nethergarde Keep, Blasted Lands > Booty Bay, Stranglethorn
+	},
+	[16] = { -- Refuge Pointe, Arathi
+		[14] = { [8] = { 13, 1 } }, -- Southshore, Hillsbrad > Thelsamar, Loch Modan
 	},
 	[26] = { -- Auberdine, Darkshore
+		[27] = { [41] = { 14, 1 }, [49] = { 14, 1 } }, -- Rut'theran Village, Teldrassil > Feathermoon, Feralas; Moonglade
 		[28] = { [27] = { 37, 2 } }, -- Astranaar, Ashenvale > Rut'theran Village, Teldrassil
+		[32] = { [28] = { 120, 1 } }, -- Theramore, Dustwallow Marsh > Astranaar, Ashenvale
 		[41] = { [27] = { 80, 1 } }, -- Feathermoon, Feralas > Rut'theran Village, Teldrassil
+		[49] = { [37] = { 20, 1 } }, -- Moonglade > Nijel's Point, Desolace
 	},
 	[28] = { -- Astranaar, Ashenvale
 		[64] = { [26] = { 34, 1 } }, -- Talrendis Point, Azshara > Auberdine, Darkshore
 	},
 	[31] = { -- Thalanaar, Feralas
 		[32] = { [41] = { 27, 3 } }, -- Theramore, Dustwallow Marsh > Feathermoon, Feralas
+		[41] = { [32] = { 28, 1 }, [39] = { 28, 1 } }, -- Feathermoon, Feralas > Theramore, Dustwallow Marsh; Gadgetzan, Tanaris
+	},
+	[32] = { -- Theramore, Dustwallow Marsh
+		[31] = { [64] = { 26, 2 } }, -- Thalanaar, Feralas > Talrendis Point, Azshara
+		[39] = { [64] = { 20, 3 } }, -- Gadgetzan, Tanaris > Talrendis Point, Azshara
+		[80] = { [26] = { 13, 4 } }, -- Ratchet, The Barrens > Auberdine, Darkshore
+	},
+	[33] = { -- Stonetalon Peak, Stonetalon Mountains
+		[28] = { [37] = { 24, 3 } }, -- Astranaar, Ashenvale > Nijel's Point, Desolace
+	},
+	[39] = { -- Gadgetzan, Tanaris
+		[79] = { [31] = { 16, 1 } }, -- Marshal's Refuge, Un'Goro Crater > Thalanaar, Feralas
+	},
+	[41] = { -- Feathermoon, Feralas
+		[26] = { [31] = { 68, 1 } }, -- Auberdine, Darkshore > Thalanaar, Feralas
 	},
 	[43] = { -- Aerie Peak, The Hinterlands
 		[16] = { [66] = { 15, 4 } }, -- Refuge Pointe, Arathi > Chillwind Camp, Western Plaguelands
+		[66] = { [16] = { 14, 4 } }, -- Chillwind Camp, Western Plaguelands > Refuge Pointe, Arathi
+	},
+	[49] = { -- Moonglade
+		[26] = { [52] = { 23, 1 } }, -- Auberdine, Darkshore > Everlook, Winterspring
+		[52] = { [26] = { 24, 1 } }, -- Everlook, Winterspring > Auberdine, Darkshore
+	},
+	[52] = { -- Everlook, Winterspring
+		[49] = { [3242] = { 24, 3 } }, -- Moonglade > Tainted Foothills, Mount Hyjal
 	},
 	[64] = { -- Talrendis Point, Azshara
-		[32] = { [28] = { 23, 1 } }, -- Theramore, Dustwallow Marsh > Astranaar, Ashenvale
+		[32] = { [28] = { 23, 2 }, [52] = { 23, 1 } }, -- Theramore, Dustwallow Marsh > Astranaar, Ashenvale; Everlook, Winterspring
+	},
+	[66] = { -- Chillwind Camp, Western Plaguelands
+		[14] = { [67] = { 21, 4 } }, -- Southshore, Hillsbrad > Light's Hope Chapel, Eastern Plaguelands
 	},
 	[71] = { -- Morgan's Vigil, Burning Steppes
 		[5] = { [74] = { 11, 5 } }, -- Lakeshire, Redridge > Thorium Point, Searing Gorge
-		[74] = { [5] = { 10, 8 } }, -- Thorium Point, Searing Gorge > Lakeshire, Redridge
+		[74] = { [5] = { 10, 8 }, [45] = { 10, 7 } }, -- Thorium Point, Searing Gorge > Lakeshire, Redridge; Nethergarde Keep, Blasted Lands
 	},
 	[74] = { -- Thorium Point, Searing Gorge
 		[6] = { [71] = { 18, 4 } }, -- Ironforge, Dun Morogh > Morgan's Vigil, Burning Steppes
@@ -100,6 +134,7 @@ sim.SPEED_MODIFIERS = {
 -- Taxi nodes whose mount flies at another speed than the taxi map: the whole flight from it is flown at that speed.
 -- `PATH_SPEEDS`, `AREA_RAMPS` and `AREA_SPACING` still apply.
 sim.NODE_SPEEDS = {
+	[559] = 50, -- Summit of Eternity, Mount Hyjal
 }
 
 -- Paths a flight flies on from at this share of its speeds. A flight that ends on the path is not changed.
@@ -138,7 +173,12 @@ sim.NETWORK_SPACING = {
 -- `[pathId] = { [point] = speed }`: the speed flown from that point until a later one changes it, wherever the path is flown.
 -- Up to the first point with a speed the path is flown as one without any.
 sim.PATH_SPEEDS = {
+	[182] = { [1] = 30 }, -- Theramore, Dustwallow Marsh > Auberdine, Darkshore
 	[225] = { [1] = 30 }, -- Feathermoon, Feralas > Auberdine, Darkshore
+	[226] = { [1] = 30 }, -- Auberdine, Darkshore > Feathermoon, Feralas
+	[437] = { [1] = 30 }, -- Light's Hope Chapel, Eastern Plaguelands > Ironforge, Dun Morogh
+	[11528] = { [1] = 50 }, -- Tainted Foothills, Mount Hyjal > Summit of Eternity, Mount Hyjal
+	[11530] = { [1] = 50 }, -- Everlook, Winterspring > Tainted Foothills, Mount Hyjal
 }
 
 -- `[pathId] = { takeoff = { speeds }, landing = { speeds } }`: the `AREA_RAMPS` of one path, only where a flight begins or ends on it.

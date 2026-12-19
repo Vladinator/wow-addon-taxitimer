@@ -129,8 +129,8 @@ return function(ctx)
 			local other = tonumber(line:match((held.OTHER:gsub("%%d", "(%%d+)"))))
 			local otherEnds = other and data.pathEnds[other]
 			if key and against and line:find(held.OWN, 1, true) then
-				-- what was flown alone on the path is not what a flight through it flies
-				items[#items + 1] = { key = key, why = format("flight %d passes through and is further off on that very path with it, so what was seen is of taking off or landing there and it is for the analysis to tell them apart", against) }
+				-- the flights on the path disagree; why is not known (a corner at either end, taking off, landing)
+				items[#items + 1] = { key = key, why = format("flight %d passes through and is further off on that very path with it: the flights on the path disagree, and it is for the analysis to tell why", against) }
 			elseif key and against and other and otherEnds then
 				-- the change is right, and the flight is off on another path: that one flown alone tells what it is
 				local route = notFlown(data, { { otherEnds.from, otherEnds.to } }, recorded)

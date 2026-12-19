@@ -194,13 +194,15 @@ function api.GetSpeedModifier()
 
 	if modifiers then
 		---@diagnostic expect-next-line: deprecated
-		local IsSpellKnown = _G["IsSpellKnown"] or (C_SpellBook and C_SpellBook.IsSpellKnown) ---@type (fun(spell: number, ...: any): boolean)?
+		local IsSpellKnown = (C_SpellBook and C_SpellBook.IsSpellKnown) or _G["IsPlayerSpell"] ---@type (fun(spell: number, ...: any): boolean)?
 
-		for i = 1, #modifiers do
-			local entry = modifiers[i]
+		if IsSpellKnown then
+			for i = 1, #modifiers do
+				local entry = modifiers[i]
 
-			if IsSpellKnown and IsSpellKnown(entry.spellId) then
-				modifier = modifier * entry.multiplier
+				if IsSpellKnown(entry.spellId) then
+					modifier = modifier * entry.multiplier
+				end
 			end
 		end
 	end

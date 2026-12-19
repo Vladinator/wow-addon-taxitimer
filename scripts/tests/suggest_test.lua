@@ -275,5 +275,16 @@ do
   os.remove(sim)
 end
 
+-- a flight with Frequent Flier is compared at its own speeds: the path needs no speed of its own
+do
+  local text = read(ROOT .. "libs/TaxiTimerLib/sim_forever.lua"):gsub("\r\n", "\n"):gsub("\t%[9%] = { %[1%] = [^\n]*\n", "")
+  local sim = os.tmpname()
+  write(sim, text)
+  local out = analyze(ROOT .. "scripts/tests/data/bonus_flights.lua", sim)
+  check(out:find("5 flights in", 1, true) ~= nil, "the flights with and without the bonus are analyzed")
+  check(out:find("PATH_SPEEDS:    [9] =", 1, true) == nil, "no speed is suggested for the path they all flew at the speed of the taxi map")
+  os.remove(sim)
+end
+
 print(failures == 0 and "all good" or (failures .. " checks failed"))
 return failures

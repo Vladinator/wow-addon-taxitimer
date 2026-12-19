@@ -68,12 +68,13 @@ return function(ctx)
 		return best, total > 0 and bestTime / total or 0
 	end
 
+	-- as flown without a speed bonus (Frequent Flier), which is not a change of the route
 	---@param flights FlightAnalysis[]
 	---@return number seconds
 	local function seconds(flights)
 		local values = {} ---@type number[]
 		for i, a in ipairs(flights) do
-			values[i] = a.actual - a.jumpTime
+			values[i] = (a.actual - a.jumpTime) * (a.record.speedModifier or 1)
 		end
 		return util.median(values)
 	end

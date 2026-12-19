@@ -36,28 +36,59 @@ sim.NODE_JOINS = {
 	[5] = { -- Lakeshire, Redridge
 		[12] = { [71] = { 16, 1 } }, -- Darkshire, Duskwood > Morgan's Vigil, Burning Steppes
 	},
+	[6] = { -- Ironforge, Dun Morogh
+		[74] = { [67] = { 13, 12 } }, -- Thorium Point, Searing Gorge > Light's Hope Chapel, Eastern Plaguelands
+	},
 	[12] = { -- Darkshire, Duskwood
 		[19] = { [45] = { 24, 7 } }, -- Booty Bay, Stranglethorn > Nethergarde Keep, Blasted Lands
+		[45] = { [19] = { 18, 5 } }, -- Nethergarde Keep, Blasted Lands > Booty Bay, Stranglethorn
+	},
+	[16] = { -- Refuge Pointe, Arathi
+		[14] = { [8] = { 13, 1 } }, -- Southshore, Hillsbrad > Thelsamar, Loch Modan
 	},
 	[26] = { -- Auberdine, Darkshore
+		[27] = { [41] = { 14, 1 }, [49] = { 14, 1 } }, -- Rut'theran Village, Teldrassil > Feathermoon, Feralas; Moonglade
 		[28] = { [27] = { 37, 2 } }, -- Astranaar, Ashenvale > Rut'theran Village, Teldrassil
 		[41] = { [27] = { 80, 1 } }, -- Feathermoon, Feralas > Rut'theran Village, Teldrassil
+		[49] = { [37] = { 20, 1 } }, -- Moonglade > Nijel's Point, Desolace
 	},
 	[28] = { -- Astranaar, Ashenvale
 		[64] = { [26] = { 34, 1 } }, -- Talrendis Point, Azshara > Auberdine, Darkshore
 	},
 	[31] = { -- Thalanaar, Feralas
 		[32] = { [41] = { 27, 3 } }, -- Theramore, Dustwallow Marsh > Feathermoon, Feralas
+		[41] = { [32] = { 28, 1 }, [39] = { 28, 1 } }, -- Feathermoon, Feralas > Theramore, Dustwallow Marsh; Gadgetzan, Tanaris
+	},
+	[32] = { -- Theramore, Dustwallow Marsh
+		[31] = { [64] = { 26, 2 } }, -- Thalanaar, Feralas > Talrendis Point, Azshara
+		[39] = { [64] = { 20, 3 } }, -- Gadgetzan, Tanaris > Talrendis Point, Azshara
+	},
+	[33] = { -- Stonetalon Peak, Stonetalon Mountains
+		[28] = { [37] = { 24, 3 } }, -- Astranaar, Ashenvale > Nijel's Point, Desolace
+	},
+	[39] = { -- Gadgetzan, Tanaris
+		[79] = { [31] = { 16, 1 } }, -- Marshal's Refuge, Un'Goro Crater > Thalanaar, Feralas
+	},
+	[41] = { -- Feathermoon, Feralas
+		[26] = { [31] = { 68, 1 } }, -- Auberdine, Darkshore > Thalanaar, Feralas
 	},
 	[43] = { -- Aerie Peak, The Hinterlands
 		[16] = { [66] = { 15, 4 } }, -- Refuge Pointe, Arathi > Chillwind Camp, Western Plaguelands
+		[66] = { [16] = { 14, 4 } }, -- Chillwind Camp, Western Plaguelands > Refuge Pointe, Arathi
+	},
+	[49] = { -- Moonglade
+		[26] = { [52] = { 23, 1 } }, -- Auberdine, Darkshore > Everlook, Winterspring
+		[52] = { [26] = { 24, 1 } }, -- Everlook, Winterspring > Auberdine, Darkshore
 	},
 	[64] = { -- Talrendis Point, Azshara
-		[32] = { [28] = { 23, 1 } }, -- Theramore, Dustwallow Marsh > Astranaar, Ashenvale
+		[32] = { [28] = { 23, 2 }, [52] = { 23, 1 } }, -- Theramore, Dustwallow Marsh > Astranaar, Ashenvale; Everlook, Winterspring
+	},
+	[66] = { -- Chillwind Camp, Western Plaguelands
+		[14] = { [67] = { 21, 4 } }, -- Southshore, Hillsbrad > Light's Hope Chapel, Eastern Plaguelands
 	},
 	[71] = { -- Morgan's Vigil, Burning Steppes
 		[5] = { [74] = { 11, 5 } }, -- Lakeshire, Redridge > Thorium Point, Searing Gorge
-		[74] = { [5] = { 10, 8 } }, -- Thorium Point, Searing Gorge > Lakeshire, Redridge
+		[74] = { [5] = { 10, 8 }, [45] = { 10, 7 } }, -- Thorium Point, Searing Gorge > Lakeshire, Redridge; Nethergarde Keep, Blasted Lands
 	},
 	[74] = { -- Thorium Point, Searing Gorge
 		[6] = { [71] = { 18, 4 } }, -- Ironforge, Dun Morogh > Morgan's Vigil, Burning Steppes

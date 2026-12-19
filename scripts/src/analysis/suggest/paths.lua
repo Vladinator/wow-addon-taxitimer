@@ -104,11 +104,12 @@ return function(ctx, common)
 	-- unseen stretches (a map change, too far away) are left out, callers scale up to the whole path
 	---@param stretches SuggestStretches
 	---@param scale number
+	---@param modifier? number The flight's speed bonus: observed speeds are without it, the steps with it.
 	---@return number observed
 	---@return number predicted
 	---@return number seenYards
 	---@return number totalYards
-	local function totals(stretches, scale)
+	local function totals(stretches, scale, modifier)
 		local observed, predicted, seenYards, totalYards = 0, 0, 0, 0
 		for _, stretch in ipairs(stretches) do
 			totalYards = totalYards + stretch.interval.yards
@@ -116,7 +117,7 @@ return function(ctx, common)
 				seenYards = seenYards + stretch.interval.yards
 				observed = observed + stretch.interval.yards / (stretch.interval.speed * scale)
 				-- both at sim file speeds, before the share of a path flown on from
-				predicted = predicted + (stretch.step and stretch.step.distance / stretch.step.speed * stretch.share or 0)
+				predicted = predicted + (stretch.step and stretch.step.distance / stretch.step.speed * stretch.share * (modifier or 1) or 0)
 			end
 		end
 		return observed, predicted, seenYards, totalYards
@@ -141,7 +142,7 @@ return function(ctx, common)
 					local stretches = byPath[path]
 					if stretches then
 						onMap[path] = true
-						local observed, predicted, seenYards, totalYards = totals(stretches, m.scale)
+						local observed, predicted, seenYards, totalYards = totals(stretches, m.scale, flight.analysis.record.speedModifier)
 						if totalYards == 0 or seenYards >= totalYards * PATH_MIN_SEEN then
 							seenOn[path] = seenOn[path] or {}
 							table.insert(seenOn[path], {
@@ -507,7 +508,7 @@ return function(ctx, common)
 	---@param confirmed table<number, boolean>
 	---@param baseline number The speed of the path without an entry.
 	local function suggestPath(m, state, a, path, flown, stretches, runs, runOf, confirmed, baseline)
-		local observed, predicted, seenYards, totalYards = totals(stretches, m.scale)
+		local observed, predicted, seenYards, totalYards = totals(stretches, m.scale, a.record.speedModifier)
 		local seen = totalYards == 0 or seenYards >= totalYards * PATH_MIN_SEEN
 		if not seen then
 			if abs(predicted - observed) * totalYards / max(seenYards, 1) >= PATH_LEAST_SECONDS and not state.lines[path] and not state.notes[path] then
